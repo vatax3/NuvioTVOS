@@ -130,7 +130,8 @@ metadata) and the marquee-on-focus card titles.
 - **Tracking** — three accounts, any of which can be the source for your library and your watch
   progress: Trakt (device-code OAuth, scrobbling, progress and collection sources, comments),
   Simkl (PIN auth, library lists, remote resume points, start/pause/stop scrobbling with a watched
-  threshold of your own, or the end credits when IntroDB knows them) and MDBList
+  threshold of your own, or the end credits when IntroDB knows them, and rewatch sessions on Pro
+  and VIP accounts) and MDBList
   (device-code OAuth, watchlist and static lists, resume points, watched marks and scrobbling).
 - **Metadata** — TMDB enrichment (artwork, logos, cast, certifications, recommendations, networks,
   studios), MDBList aggregated ratings — from a pasted API key, or from a connected account when
