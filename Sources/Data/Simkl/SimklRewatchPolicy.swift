@@ -60,3 +60,122 @@ enum SimklCompletion {
         return max(base, min(1, simklPercent / 100))
     }
 }
+
+/// `simkl_rewatch_mode`: how rewatches are recorded on Simkl. Simkl needs an explicit opt-in, so
+/// Off is the default. Automatic asks for a rewatch on every finished playback; Ask (upstream's
+/// `SEMI_AUTOMATIC`) asks once before a playback that would open a run. A run the account holds is
+/// shown while either recording mode is on, never while Off. Stored by name, read ignoring case.
+enum SimklRewatchMode: String, CaseIterable, Sendable {
+    case off = "OFF"
+    case semiAutomatic = "SEMI_AUTOMATIC"
+    case automatic = "AUTOMATIC"
+
+    init(storage: String?) {
+        let normalized = storage?.trimmingCharacters(in: .whitespaces) ?? ""
+        self = Self.allCases.first { $0.rawValue.caseInsensitiveCompare(normalized) == .orderedSame } ?? .off
+    }
+}
+
+/// Upstream's rewatch rules (`SimklRewatchMode.kt`), apart from the completion point above.
+enum SimklRewatchPolicy {
+    /// `SIMKL_REWATCH_MIN_GAP_MS`: Simkl merges two watches of the same item this close together.
+    static let minimumGap: TimeInterval = 48 * 60 * 60
+    /// `SIMKL_REWATCH_SESSION_READ_DELAYS_MS`: Simkl publishes a session some time after the write.
+    static let sessionReadDelays: [Duration] = [.seconds(3), .seconds(10), .seconds(25)]
+    /// `SIMKL_REWATCH_RECHECK_DELAYS_MS`: when the write itself came back as an error.
+    static let recheckDelays: [Duration] = [.seconds(2), .seconds(5)]
+    /// `TRACKING_COMPLETION_BAR_PERCENT`: a start at or above it is the tail of a viewing, not one.
+    static let completionBarPercent: Double = 80
+    static let freePlan = "free"
+
+    /// `isSimklRewatchPlanEligible`: Pro and VIP only. An unknown plan stays ineligible: the flag on
+    /// a free account spends a rate-limit slot and is dropped.
+    static func isPlanEligible(_ accountType: String?) -> Bool {
+        let normalized = accountType?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+        return normalized == "pro" || normalized == "vip"
+    }
+
+    /// `isSimklRewatchModeSelectable`: a free account keeps Off and is offered an upgrade.
+    static func isModeSelectable(_ mode: SimklRewatchMode, accountType: String?) -> Bool {
+        mode == .off || isPlanEligible(accountType)
+    }
+
+    /// `shouldLoadSimklPlanForRewatches`: rewatches are on and this device never stored the plan —
+    /// an account connected before the plan was kept, or a mode that arrived by settings sync.
+    static func shouldLoadPlan(mode: SimklRewatchMode, isAuthenticated: Bool, accountType: String?) -> Bool {
+        mode != .off && isAuthenticated && accountType == nil
+    }
+
+    /// `simklPlaybackHadSession`: a playback that began below the bar had a session; one that
+    /// resumed above the bar but below Simkl's own completion point is still an unfinished viewing.
+    static func playbackHadSession(hasPlaybackSession: Bool, startProgress: Double?, completionThreshold: Double) -> Bool {
+        hasPlaybackSession || (startProgress.map { $0 < completionThreshold } ?? false)
+    }
+
+    /// `shouldRecordSimklRewatchOnStop`: whether a stop carries `allow_rewatch=yes`. Automatic does
+    /// on every finished playback with a session; Ask only where a run is open or the viewer said yes.
+    static func shouldRecordOnStop(
+        mode: SimklRewatchMode,
+        accountType: String?,
+        isStop: Bool,
+        progress: Double,
+        completionThreshold: Double = SimklCompletion.simklBarPercent,
+        hasRunningSession: Bool = false,
+        consented: Bool = false,
+        hasPlaybackSession: Bool = true
+    ) -> Bool {
+        guard mode != .off, isPlanEligible(accountType), isStop, hasPlaybackSession,
+              progress >= completionThreshold
+        else { return false }
+        return mode == .automatic || hasRunningSession || consented
+    }
+
+    /// `shouldRecordSimklRewatchOnMark`: a mark of something already watched is a repeat, which a
+    /// plain add records as nothing; "Mark as rewatched" asks for one directly.
+    static func shouldRecordOnMark(mode: SimklRewatchMode, accountType: String?, isRepeatViewing: Bool, explicitRewatch: Bool = false) -> Bool {
+        (explicitRewatch || isRepeatViewing) && mode != .off && isPlanEligible(accountType)
+    }
+
+    /// `simklHistoryRewatchWasRecorded`: the count says the write landed; the status alone can name
+    /// a session the episode was folded out of inside the two-day gap.
+    static func historyRewatchWasRecorded(status: String?, addedCount: Int) -> Bool {
+        guard addedCount > 0 else { return false }
+        switch status?.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "active", "completed", "closed": return true
+        default: return false
+        }
+    }
+
+    /// `SimklPriorWatch`: what the account knew about the item before this playback.
+    struct PriorWatch: Equatable, Sendable {
+        var wasWatched: Bool
+        var watchedAt: Date?
+        static let none = PriorWatch(wasWatched: false, watchedAt: nil)
+    }
+
+    /// `shouldAskToStartSimklRewatch`: only in Ask mode, on Pro/VIP, for something already watched
+    /// more than 48 hours ago (or at an unknown time), and not for a start above the bar.
+    static func shouldAsk(mode: SimklRewatchMode, accountType: String?, priorWatch: PriorWatch, now: Date, progress: Double = 0) -> Bool {
+        guard mode == .semiAutomatic, isPlanEligible(accountType), progress < completionBarPercent,
+              priorWatch.wasWatched
+        else { return false }
+        guard let watchedAt = priorWatch.watchedAt else { return true }
+        return now.timeIntervalSince(watchedAt) >= minimumGap
+    }
+}
+
+/// `SimklRewatchStatus`: what Simkl answers about a session.
+enum SimklRewatchStatus: String, Sendable {
+    case active, closed, completed
+    case firstWatch = "first_watch"
+    case tooSoon = "too_soon"
+    case notEligible = "not_eligible"
+    case proRequired = "pro_required"
+    case unknown
+
+    /// `fromWire`: nil for no value, unknown for a value this app does not know.
+    static func fromWire(_ value: String?) -> SimklRewatchStatus? {
+        guard let normalized = value?.trimmingCharacters(in: .whitespaces).lowercased(), !normalized.isEmpty else { return nil }
+        return SimklRewatchStatus(rawValue: normalized) ?? .unknown
+    }
+}

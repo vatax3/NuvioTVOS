@@ -125,6 +125,9 @@ enum SettingsBlob {
             if localOnlyPlayerKeys.contains(key) { return true }
         case "trailer_settings":
             if key == "trailer_allow_4k" { return true }
+        case "trakt_settings":
+            // The Simkl plan belongs to the sign-in on this device, as upstream's auth storage.
+            if key == "simkl_account_type" { return true }
         case "plugin_settings":
             if key != "group_streams_by_repository" { return true }
         default:

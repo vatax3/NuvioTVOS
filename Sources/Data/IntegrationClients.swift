@@ -48,6 +48,22 @@ enum IntegrationHTTP {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
+    /// A JSON POST returning the status alongside the body, throwing only on a transport failure.
+    /// Simkl answers a stop it already counted, or a history write of a rewatch, with 409 and a
+    /// body worth reading, so the status cannot be thrown away.
+    static func postJSONRaw(
+        _ url: String, headers: [String: String] = [:], json: Encodable
+    ) async throws -> (status: Int, data: Data) {
+        guard let url = URL(string: url) else { throw StremioError.invalidURL(url) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
+        request.httpBody = try JSONEncoder().encode(AnyEncodable(json))
+        let (data, response) = try await session.data(for: request)
+        return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
+    }
+
     /// A form-encoded POST returning the status alongside the body, throwing only on a transport
     /// failure.
     ///
@@ -2459,15 +2475,32 @@ actor SimklClient {
     }
 
     func username(clientId: String, token: String) async -> String? {
+        await accountSettings(clientId: clientId, token: token)?.name
+    }
+
+    /// `/users/settings`: the name, and the account's id and plan (`free`, `pro`, `vip`), which
+    /// decides whether rewatches can be recorded (upstream's `SimklUserSettingsResponse`).
+    struct AccountSettings: Equatable, Sendable {
+        var name: String?
+        var accountId: String?
+        var accountType: String?
+    }
+
+    func accountSettings(clientId: String, token: String) async -> AccountSettings? {
         struct User: Decodable { let name: String? }
-        struct Account: Decodable { let user: User? }
-        let account = try? await IntegrationHTTP.post(
+        struct Account: Decodable { let id: SimklFlexibleID?; let type: String? }
+        struct Settings: Decodable { let user: User?; let account: Account? }
+        guard let settings = try? await IntegrationHTTP.post(
             "\(base)/users/settings",
             headers: headers(clientId: clientId, token: token),
             json: EmptyBody(),
-            as: Account.self
+            as: Settings.self
+        ) else { return nil }
+        return AccountSettings(
+            name: settings.user?.name?.nilIfBlank,
+            accountId: settings.account?.id?.value,
+            accountType: settings.account?.type?.trimmingCharacters(in: .whitespaces).lowercased().nilIfBlank
         )
-        return account?.user?.name?.nilIfBlank
     }
 
     // MARK: Library

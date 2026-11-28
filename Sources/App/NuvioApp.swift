@@ -80,6 +80,7 @@ private struct ProfileScopedRoot: View {
     @State private var remoteProgress = RemoteProgressService()
     @State private var episodeShuffle = EpisodeShuffleStore()
     @State private var party = PartyStore()
+    @State private var simklAccount = SimklAccountStore()
 
     var body: some View {
         RootView()
@@ -97,6 +98,7 @@ private struct ProfileScopedRoot: View {
             .environment(plugins)
             .environment(router)
             .environment(remoteProgress)
+            .environment(simklAccount)
             .environment(\.nuvioColors, settings.app.colors)
             .environment(\.nuvioFont, settings.app.font)
     }

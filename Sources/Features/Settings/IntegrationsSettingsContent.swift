@@ -3,6 +3,7 @@ import SwiftUI
 // MARK: - Tracking (port of TrackingSettingsScreen + TraktViewModel)
 
 struct TrackingSettingsContent: View {
+    @Environment(SimklAccountStore.self) private var simklAccount
     @Environment(\.nuvioColors) private var colors
     @Environment(AppSettings.self) private var settings
 
@@ -134,6 +135,7 @@ struct TrackingSettingsContent: View {
                             simklPin = nil
                             simklStatus = nil
                             tracking.clearSimklSession()
+                            simklAccount.reset()
                         }
                     )
                 } else {

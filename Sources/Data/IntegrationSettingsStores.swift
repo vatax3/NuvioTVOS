@@ -272,9 +272,24 @@ final class TrackingSettingsStore: PreferenceStore {
 
     var canStartSimklAuth: Bool { !simklClientId.isEmpty }
 
+    /// `simkl_rewatch_mode` (1.2.0-beta.4): how rewatches are recorded on Simkl. Off by default.
+    var simklRewatchMode: SimklRewatchMode {
+        get { SimklRewatchMode(storage: string("simkl_rewatch_mode", default: SimklRewatchMode.off.rawValue)) }
+        set { setString("simkl_rewatch_mode", newValue.rawValue) }
+    }
+
+    /// The plan `/users/settings` reports (`free`, `pro`, `vip`), which decides whether rewatches can
+    /// be recorded. Upstream keeps it with the sign-in, which never syncs; so does this, through
+    /// `SettingsBlob.isExcluded`. Empty until read.
+    var simklAccountType: String? {
+        get { string("simkl_account_type", default: "").nilIfBlank }
+        set { setString("simkl_account_type", newValue ?? "") }
+    }
+
     func clearSimklSession() {
         simklAccessToken = ""
         simklUsername = ""
+        simklAccountType = nil
     }
 
     // MARK: - MDBList

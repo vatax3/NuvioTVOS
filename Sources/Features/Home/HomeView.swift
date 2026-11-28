@@ -7,6 +7,7 @@ struct HomeView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(Router.self) private var router
     @Environment(RemoteProgressService.self) private var remoteProgress
+    @Environment(SimklAccountStore.self) private var simklAccount
 
     @State private var model = HomeViewModel()
 
@@ -40,6 +41,9 @@ struct HomeView: View {
         // the viewer asked for. A no-op on the local setting, which is the default.
         .task(id: settings.effectiveWatchProgressSource) {
             await remoteProgress.refreshIfNeeded(settings: settings, library: library, addons: addons)
+            // Upstream's rewatch runs, read from the account (`SimklAccountStore`); a no-op while
+            // rewatches are off.
+            await simklAccount.refresh(tracking: settings.tracking)
             await remoteProgress.enrichContinueWatching(
                 library.continueWatching(
                     threshold: settings.watchedThreshold,

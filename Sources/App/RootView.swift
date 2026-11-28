@@ -11,6 +11,7 @@ struct RootView: View {
     @Environment(ProfileStore.self) private var profiles
     @Environment(NuvioAccountStore.self) private var account
     @Environment(NuvioSyncService.self) private var sync
+    @Environment(SimklAccountStore.self) private var simklAccount
     @Environment(SelectHoldReporter.self) private var selectHolds
     @Environment(PartyStore.self) private var party
     @Environment(\.scenePhase) private var scenePhase
@@ -135,7 +136,10 @@ struct RootView: View {
         // And coming back to the app: a television is left running for days, so "at launch"
         // can mean "a week ago". What was watched on a phone this afternoon should be here.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { syncAccount() }
+            if phase == .active {
+                syncAccount()
+                Task { await simklAccount.refresh(tracking: settings.tracking) }
+            }
         }
         // The addon store owns catalog ordering but the preference lives in Layout settings.
         .onChange(of: settings.layout.followAddonsOrder, initial: true) { _, follows in
