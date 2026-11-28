@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.72",
+          "buildVersion": "74",
+          "date": "2026-11-28",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.4](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.4).\n\n### Added\n- **Season posters**: the season tabs on a series page can show each season's poster instead of a text tab (Settings → Layout → Season Posters). Posters come from the addon, or from TMDB when *Season Posters* is turned on in the TMDB settings. A season without one shows the series poster. Off by default.\n- **Card depth settings as on Android TV**: Edge glow (Subtle, Balanced, Bold), Top sheen (Off, Soft, Bright) and Edge coverage (Top only, Half, Full outline) presets, fine-tune values, the surfaces it applies to, and Reset to Default.\n\n### Changed\n- **Card depth now draws the same effect as the Android TV app**: a lit top edge and a soft sheen, where it used to darken the card edges. It is **off by default**, as on Android TV. Turn it back on under Settings → Layout → Card Depth Effect.\n\n### Fixed\n- **Watched badges on poster cards** now appear on Home rows, collections, search, Discover, the library, filmographies and More like this. A film shows the badge once it is watched; a series once every aired episode is. They were never drawn before.\n- **Card depth settings synced from the Android TV app** now look the same on both apps. The same values used to produce a different effect here, with different defaults.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.72/Nuvio-1.0.72-tvOS-unsigned.ipa",
+          "size": 41692701,
+          "minOSVersion": "18.0",
+          "sha256": "295d03d32ffa610604822c501091b72f5bc17a75fe5bc44c8cec4d6e4dc30bc2"
+        },
+        {
           "version": "1.0.71",
           "buildVersion": "73",
           "date": "2026-11-28",
@@ -636,11 +646,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.71",
+      "version": "1.0.72",
       "versionDate": "2026-11-28",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.4](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.4).\n\n### Added\n- **Continue Watching follows Simkl rewatch sessions** (with Track Rewatches on, on Simkl Pro and VIP accounts). A series being rewatched shows the next episode of the rewatch, even though every episode was watched before, and a rewatch overrides an earlier \"stop suggesting\" for that series. Removing the card ends the rewatch session on Simkl. Marking the card's episode watched moves the card to the following episode straight away.\n- **Rewatch badges in the episode list**: episodes covered by the current rewatch show a rewatch badge beside the watched check, and Play on the details page continues the rewatch.\n- **Mark as rewatched** and **Mark as not rewatched** in the episode menu while a rewatch is in progress, with Simkl's answer shown in the menu (for example, when Simkl declines a rewatch of an episode watched less than 48 hours ago).\n\n### Changed\n- **Marking an already watched episode or film watched again** is recorded on Simkl as a rewatch when Track Rewatches is on. Before, Simkl recorded nothing for it.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.71/Nuvio-1.0.71-tvOS-unsigned.ipa",
-      "size": 41666125,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.4](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.4).\n\n### Added\n- **Season posters**: the season tabs on a series page can show each season's poster instead of a text tab (Settings → Layout → Season Posters). Posters come from the addon, or from TMDB when *Season Posters* is turned on in the TMDB settings. A season without one shows the series poster. Off by default.\n- **Card depth settings as on Android TV**: Edge glow (Subtle, Balanced, Bold), Top sheen (Off, Soft, Bright) and Edge coverage (Top only, Half, Full outline) presets, fine-tune values, the surfaces it applies to, and Reset to Default.\n\n### Changed\n- **Card depth now draws the same effect as the Android TV app**: a lit top edge and a soft sheen, where it used to darken the card edges. It is **off by default**, as on Android TV. Turn it back on under Settings → Layout → Card Depth Effect.\n\n### Fixed\n- **Watched badges on poster cards** now appear on Home rows, collections, search, Discover, the library, filmographies and More like this. A film shows the badge once it is watched; a series once every aired episode is. They were never drawn before.\n- **Card depth settings synced from the Android TV app** now look the same on both apps. The same values used to produce a different effect here, with different defaults.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.72/Nuvio-1.0.72-tvOS-unsigned.ipa",
+      "size": 41692701,
       "minOSVersion": "18.0"
     }
   ],
