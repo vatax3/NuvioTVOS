@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.71",
+          "buildVersion": "73",
+          "date": "2026-11-28",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.4](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.4).\n\n### Added\n- **Continue Watching follows Simkl rewatch sessions** (with Track Rewatches on, on Simkl Pro and VIP accounts). A series being rewatched shows the next episode of the rewatch, even though every episode was watched before, and a rewatch overrides an earlier \"stop suggesting\" for that series. Removing the card ends the rewatch session on Simkl. Marking the card's episode watched moves the card to the following episode straight away.\n- **Rewatch badges in the episode list**: episodes covered by the current rewatch show a rewatch badge beside the watched check, and Play on the details page continues the rewatch.\n- **Mark as rewatched** and **Mark as not rewatched** in the episode menu while a rewatch is in progress, with Simkl's answer shown in the menu (for example, when Simkl declines a rewatch of an episode watched less than 48 hours ago).\n\n### Changed\n- **Marking an already watched episode or film watched again** is recorded on Simkl as a rewatch when Track Rewatches is on. Before, Simkl recorded nothing for it.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.71/Nuvio-1.0.71-tvOS-unsigned.ipa",
+          "size": 41666125,
+          "minOSVersion": "18.0",
+          "sha256": "b5a034b4fc620f26a1f79a78121ff65e1026711614f7e4d655f57a58a13867d3"
+        },
+        {
           "version": "1.0.70",
           "buildVersion": "72",
           "date": "2026-11-28",
@@ -626,11 +636,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.70",
+      "version": "1.0.71",
       "versionDate": "2026-11-28",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.3](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.3).\n\n### Added\n- **Simkl rewatch tracking** (Settings → Integrations → Simkl → Track Rewatches), for Simkl Pro and VIP accounts. Watching again a title finished more than two days ago can now be recorded on Simkl as a separate rewatch session, without changing the original watch.\n  - **Automatic** records a rewatch whenever a finished title is played to the end again.\n  - **Semi-automatic** asks once, before the playback starts, whether to start a rewatch session; the rest of that series' episodes are then recorded without asking.\n  - **Off**, the default, records nothing.\n  - On other Simkl plans the setting stays off and shows how to upgrade, with the Simkl plan page as a QR code to open on a phone.\n- Rewatch sessions already on the Simkl account are read in the background, ready for Continue Watching and episode lists to follow them in a later release.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.70/Nuvio-1.0.70-tvOS-unsigned.ipa",
-      "size": 41604431,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.4](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.4).\n\n### Added\n- **Continue Watching follows Simkl rewatch sessions** (with Track Rewatches on, on Simkl Pro and VIP accounts). A series being rewatched shows the next episode of the rewatch, even though every episode was watched before, and a rewatch overrides an earlier \"stop suggesting\" for that series. Removing the card ends the rewatch session on Simkl. Marking the card's episode watched moves the card to the following episode straight away.\n- **Rewatch badges in the episode list**: episodes covered by the current rewatch show a rewatch badge beside the watched check, and Play on the details page continues the rewatch.\n- **Mark as rewatched** and **Mark as not rewatched** in the episode menu while a rewatch is in progress, with Simkl's answer shown in the menu (for example, when Simkl declines a rewatch of an episode watched less than 48 hours ago).\n\n### Changed\n- **Marking an already watched episode or film watched again** is recorded on Simkl as a rewatch when Track Rewatches is on. Before, Simkl recorded nothing for it.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.71/Nuvio-1.0.71-tvOS-unsigned.ipa",
+      "size": 41666125,
       "minOSVersion": "18.0"
     }
   ],
