@@ -65,7 +65,7 @@ enum SimklCompletion {
 /// Off is the default. Automatic asks for a rewatch on every finished playback; Ask (upstream's
 /// `SEMI_AUTOMATIC`) asks once before a playback that would open a run. A run the account holds is
 /// shown while either recording mode is on, never while Off. Stored by name, read ignoring case.
-enum SimklRewatchMode: String, CaseIterable, Sendable {
+enum SimklRewatchMode: String, SettingsOption, Sendable {
     case off = "OFF"
     case semiAutomatic = "SEMI_AUTOMATIC"
     case automatic = "AUTOMATIC"
@@ -73,6 +73,25 @@ enum SimklRewatchMode: String, CaseIterable, Sendable {
     init(storage: String?) {
         let normalized = storage?.trimmingCharacters(in: .whitespaces) ?? ""
         self = Self.allCases.first { $0.rawValue.caseInsensitiveCompare(normalized) == .orderedSame } ?? .off
+    }
+
+    var displayName: String {
+        switch self {
+        case .off: return L10n.text("option.simkl_rewatch.off", fallback: "Off")
+        case .semiAutomatic: return L10n.text("option.simkl_rewatch.semi", fallback: "Semi-automatic")
+        case .automatic: return L10n.text("option.simkl_rewatch.automatic", fallback: "Automatic")
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .off:
+            return L10n.text("option.simkl_rewatch.off_sub", fallback: "Don't log repeat viewings to Simkl or display active rewatch sessions in Continue Watching.")
+        case .semiAutomatic:
+            return L10n.text("option.simkl_rewatch.semi_sub", fallback: "Ask once before starting a new rewatch session. Once active, remaining episodes in the run log automatically.")
+        case .automatic:
+            return L10n.text("option.simkl_rewatch.automatic_sub", fallback: "Automatically start a rewatch session and log repeat viewings whenever you replay a completed title.")
+        }
     }
 }
 

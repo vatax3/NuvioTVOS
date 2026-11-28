@@ -19,6 +19,8 @@ struct PlayerView: View {
     @Environment(Router.self) private var router
     @Environment(AddonStore.self) private var addons
     @Environment(PluginStore.self) private var plugins
+    @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(SimklRewatchConsent.self) private var rewatchConsent
 
     /// End-of-film recommendations. Fetched once, a few percent before they are due, and
     /// dismissed for the rest of the session once the viewer sends them away.
@@ -32,6 +34,10 @@ struct PlayerView: View {
     @State private var didScrobbleStart = false
     @State private var lastScrobbleProgress: Double = 0
     @State private var simklSessionActive = false
+    /// Whether this playback sent Simkl a start, and where it began: what decides whether its stop
+    /// may open a rewatch (`SimklRewatchPolicy.playbackHadSession`).
+    @State private var simklHadPlaybackSession = false
+    @State private var simklStartPercent: Double?
     @State private var mdbListSessionActive = false
     /// One prefetch per playback. See `prefetchNextEpisodeIfDue`.
     @State private var didPrefetchNextEpisode = false
@@ -1762,17 +1768,7 @@ struct PlayerView: View {
             }
         }
         if let credentials = simklCredentials {
-            Task {
-                await SimklClient.shared.scrobble(
-                    action: .stop,
-                    imdbId: request.imdbId, contentId: request.contentId,
-                    type: ContentType.from(request.contentType),
-                    season: request.season, episode: request.episode,
-                    progressPercent: percent,
-                    minProgress: simklMinProgress,
-                    clientId: credentials.clientId, token: credentials.token
-                )
-            }
+            simklStop(percent: percent, credentials: credentials)
         }
         if mdbListScrobbleAllowed {
             Task { await sendMDBListScrobble(.stop, percent: percent) }
@@ -1804,10 +1800,12 @@ struct PlayerView: View {
               let credentials = simklCredentials,
               !(request.imdbId ?? request.contentId).isEmpty else { return }
         let percent = min(100, max(0, position / duration * 100))
+        if simklStartPercent == nil { simklStartPercent = percent }
         // Matches Android: resuming something already beyond Simkl's completion threshold must
         // not create another history entry.
         guard percent < 80 else { return }
         simklSessionActive = true
+        simklHadPlaybackSession = true
         Task {
             await SimklClient.shared.scrobble(
                 action: .start,
@@ -1818,6 +1816,55 @@ struct PlayerView: View {
                 minProgress: simklMinProgress,
                 clientId: credentials.clientId, token: credentials.token
             )
+        }
+    }
+
+    /// Upstream's `SimklTrackingScrobbler` stop (1.2.0-beta.4): the stop asks Simkl for a rewatch
+    /// where the rules allow — Automatic on every finished playback with a session, Ask where a run
+    /// is open or the viewer said yes before it — and the answer corrects the plan and the runs.
+    private func simklStop(percent: Double, credentials: (clientId: String, token: String)) {
+        let tracking = settings.tracking
+        let minProgress = simklMinProgress
+        let threshold = Double(minProgress)
+        let seriesKey = SimklRewatchConsent.seriesKey(contentType: request.contentType, contentId: request.contentId)
+        let media = SimklClient.trackingMedia(imdbId: request.imdbId, contentId: request.contentId, title: request.title)
+        let runningSession = SimklRewatchRuns.activeSessionId(for: media, in: simklAccount.snapshot.rewatchSessions)
+        // A session the account runs releases the yes: it was for the run that session is.
+        if runningSession != nil { rewatchConsent.releaseGrant(seriesKey) }
+        let allowRewatch = SimklRewatchPolicy.shouldRecordOnStop(
+            mode: tracking.simklRewatchMode,
+            accountType: tracking.simklAccountType,
+            isStop: true,
+            progress: percent,
+            completionThreshold: threshold,
+            hasRunningSession: runningSession != nil,
+            consented: rewatchConsent.isGranted(seriesKey),
+            hasPlaybackSession: SimklRewatchPolicy.playbackHadSession(
+                hasPlaybackSession: simklHadPlaybackSession, startProgress: simklStartPercent, completionThreshold: threshold
+            )
+        )
+        let isMovie = request.contentType == "movie"
+        Task {
+            let result = await SimklClient.shared.scrobble(
+                action: .stop,
+                imdbId: request.imdbId, contentId: request.contentId,
+                type: ContentType.from(request.contentType),
+                season: request.season, episode: request.episode,
+                progressPercent: percent,
+                minProgress: minProgress,
+                allowRewatch: allowRewatch,
+                clientId: credentials.clientId, token: credentials.token
+            )
+            // The account named a plan that cannot hold sessions: every rewatch decision is gated
+            // on it, so the stored plan is corrected where the answer is.
+            if result?.rewatchStatus == .proRequired { tracking.simklAccountType = SimklRewatchPolicy.freePlan }
+            // A dismissal was for this playback, which has ended.
+            rewatchConsent.clearDismissal(seriesKey)
+            guard result?.rewatchId != nil else { return }
+            // A movie's session is never read, so this is the only release its yes gets. A show
+            // keeps it until its session is seen, or autoplay's next episode would ask again.
+            if isMovie { rewatchConsent.releaseGrant(seriesKey) }
+            await simklAccount.refresh(tracking: tracking, force: true)
         }
     }
 

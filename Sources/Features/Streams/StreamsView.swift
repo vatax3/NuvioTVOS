@@ -579,6 +579,8 @@ struct StreamsView: View {
     @Environment(\.nuvioColors) private var colors
     @Environment(AddonStore.self) private var addons
     @Environment(LibraryStore.self) private var library
+    @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(SimklRewatchConsent.self) private var rewatchConsent
     @Environment(PluginStore.self) private var plugins
     @Environment(AppSettings.self) private var settings
     @Environment(Router.self) private var router
@@ -1178,6 +1180,32 @@ struct StreamsView: View {
     ///   - autoSelected: started by the screen itself rather than picked by the viewer, which is
     ///     what lets the player fall back to the next match when this source fails.
     ///   - fromLinkCache: the reused last link, which a failed fallback chain forgets.
+    /// Upstream's `preparePlayback` (1.2.0-beta.4): in Ask mode, before a playback of something the
+    /// account watched more than 48 hours ago, whether it opens a rewatch run. A run already open
+    /// asks nothing; the playback is written into it.
+    private func askAboutRewatchIfNeeded() async {
+        let tracking = settings.tracking
+        guard tracking.isSimklAuthenticated, tracking.simklScrobbleEnabled, tracking.simklRewatchMode == .semiAutomatic
+        else { return }
+        let seriesKey = SimklRewatchConsent.seriesKey(contentType: request.contentType, contentId: request.contentId)
+        let media = SimklClient.trackingMedia(imdbId: request.imdbId, contentId: request.contentId, title: request.title)
+        let snapshot = simklAccount.snapshot
+        if SimklRewatchRuns.activeSessionId(for: media, in: snapshot.rewatchSessions) != nil {
+            rewatchConsent.releaseGrant(seriesKey)
+            return
+        }
+        let prior = SimklPriorWatch.forMark(
+            .init(media: media, isMovie: request.contentType == "movie", season: request.season, episode: request.episode),
+            in: snapshot.entries
+        )
+        let resume = (library.progress(forVideoId: request.videoId)?.fraction ?? 0) * 100
+        guard SimklRewatchPolicy.shouldAsk(
+            mode: tracking.simklRewatchMode, accountType: tracking.simklAccountType,
+            priorWatch: prior, now: Date(), progress: resume
+        ) else { return }
+        await rewatchConsent.askAndAwait(.init(seriesKey: seriesKey, title: request.title))
+    }
+
     private func play(
         _ stream: Stream,
         sourceStableKey: String? = nil,
@@ -1193,6 +1221,8 @@ struct StreamsView: View {
             TrailerLauncher.open(youTubeId: youTubeId)
             return
         }
+        // Before anything loads, so the video cannot start while the viewer decides.
+        await askAboutRewatchIfNeeded()
         // An auto-selected stream whose debrid result cannot be resolved falls back to the next
         // match here, before the player exists. Each failure replaces the last one shown, so only
         // the last is left if none resolves.

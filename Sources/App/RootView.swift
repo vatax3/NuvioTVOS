@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(NuvioAccountStore.self) private var account
     @Environment(NuvioSyncService.self) private var sync
     @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(SimklRewatchConsent.self) private var rewatchConsent
     @Environment(SelectHoldReporter.self) private var selectHolds
     @Environment(PartyStore.self) private var party
     @Environment(\.scenePhase) private var scenePhase
@@ -144,6 +145,26 @@ struct RootView: View {
         // The addon store owns catalog ordering but the preference lives in Layout settings.
         .onChange(of: settings.layout.followAddonsOrder, initial: true) { _, follows in
             addons.followsAddonOrder = follows
+        }
+        // Upstream's rewatch question (`RewatchPromptOverlay`), hosted once for the whole app so
+        // it can never appear twice. Yes comes first and takes the focus, as theirs does; Menu
+        // dismisses it for the playback that raised it.
+        .alert(
+            L10n.text("rewatch_prompt.title", fallback: "You already finished this title."),
+            isPresented: Binding(
+                get: { rewatchConsent.question != nil },
+                set: { if !$0, rewatchConsent.question != nil { rewatchConsent.dismiss() } }
+            ),
+            presenting: rewatchConsent.question
+        ) { _ in
+            Button(L10n.text("rewatch_prompt.confirm", fallback: "Yes")) { rewatchConsent.grant() }
+            Button(L10n.text("rewatch_prompt.dismiss", fallback: "No")) { rewatchConsent.decline() }
+            Button(L10n.text("rewatch_prompt.cancel", fallback: "Not now"), role: .cancel) { rewatchConsent.dismiss() }
+        } message: { question in
+            Text(L10n.format("rewatch_prompt.subtitle_titled", fallback: "%@ — start a rewatch session on Simkl?", question.title))
+        }
+        .onChange(of: rewatchConsent.question) { _, question in
+            if question != nil { rewatchConsent.markShown() }
         }
         .onOpenURL { url in
             guard let deepLink = DeepLink.parse(url) else { return }

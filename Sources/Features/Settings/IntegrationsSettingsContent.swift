@@ -4,6 +4,7 @@ import SwiftUI
 
 struct TrackingSettingsContent: View {
     @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(SimklRewatchConsent.self) private var rewatchConsent
     @Environment(\.nuvioColors) private var colors
     @Environment(AppSettings.self) private var settings
 
@@ -19,6 +20,52 @@ struct TrackingSettingsContent: View {
 
     private var tracking: TrackingSettingsStore { settings.tracking }
     private var connectedProviders: Set<TrackingProviderId> { settings.connectedTrackingProviders }
+
+    @State private var showsRewatchUpgrade = false
+
+    /// Upstream's "Track Rewatches" (1.2.0-beta.4). Pro and VIP pick a mode; on any other plan, or
+    /// before the plan is known, the row offers the upgrade instead (`isSimklRewatchModeSelectable`).
+    @ViewBuilder
+    private var simklRewatchRow: some View {
+        let tracking = settings.tracking
+        if SimklRewatchPolicy.isPlanEligible(tracking.simklAccountType) {
+            SettingsOptionRow(
+                title: L10n.text("settings.integrations.simkl_rewatch", fallback: "Track Rewatches"),
+                subtitle: tracking.simklRewatchMode.summary,
+                systemImage: "arrow.clockwise",
+                selection: Binding(
+                    get: { tracking.simklRewatchMode },
+                    set: { mode in
+                        tracking.simklRewatchMode = mode
+                        Task { await simklAccount.refresh(tracking: tracking, force: true) }
+                    }
+                )
+            )
+        } else {
+            SettingsRow(
+                title: L10n.text("settings.integrations.simkl_rewatch", fallback: "Track Rewatches"),
+                subtitle: L10n.text(
+                    "settings.integrations.simkl_rewatch_sub",
+                    fallback: "Log repeat viewings of titles finished over 2 days ago as separate Simkl rewatch sessions, and track active runs in Continue Watching."
+                ),
+                systemImage: "arrow.clockwise",
+                trailing: { Text(SimklRewatchMode.off.displayName).foregroundStyle(.secondary) },
+                action: { showsRewatchUpgrade = true }
+            )
+            .sheet(isPresented: $showsRewatchUpgrade) {
+                SimklRewatchUpgradeView { showsRewatchUpgrade = false }
+            }
+            .task(id: tracking.simklAccessToken) {
+                // The plan is read once per sign-in; a free account stays free until it is read again.
+                guard tracking.isSimklAuthenticated, tracking.simklAccountType == nil,
+                      let account = await SimklClient.shared.accountSettings(
+                          clientId: tracking.simklClientId, token: tracking.simklAccessToken
+                      )
+                else { return }
+                tracking.simklAccountType = account.accountType ?? SimklRewatchPolicy.freePlan
+            }
+        }
+    }
 
     var body: some View {
         @Bindable var tracking = tracking
@@ -115,6 +162,7 @@ struct TrackingSettingsContent: View {
                         systemImage: "dot.radiowaves.up.forward",
                         isOn: $tracking.simklScrobbleEnabled
                     )
+                    simklRewatchRow
                     SettingsStepperRow(
                         title: L10n.text("settings.integrations.simkl_threshold", fallback: "Watched threshold"),
                         subtitle: L10n.text(
@@ -136,6 +184,7 @@ struct TrackingSettingsContent: View {
                             simklStatus = nil
                             tracking.clearSimklSession()
                             simklAccount.reset()
+                            rewatchConsent.clear()
                         }
                     )
                 } else {

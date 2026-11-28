@@ -2646,8 +2646,21 @@ actor SimklClient {
 
     enum ScrobbleAction: String, Sendable { case start, pause, stop }
 
+    /// What Simkl answered a scrobble with — upstream's `SimklScrobbleResult`.
+    struct ScrobbleResult: Equatable, Sendable {
+        enum Outcome: String, Sendable { case start, pause, scrobble }
+        var outcome: Outcome
+        var playbackId: Int64?
+        var progress: Double
+        var rewatchId: Int64?
+        var rewatchStatus: SimklRewatchStatus?
+    }
+
     /// Same wire contract as Android's `buildSimklScrobbleBody`: a movie is flat, while a
     /// series supplies the episode coordinates beside the parent show identity.
+    ///
+    /// - Parameter allowRewatch: `allow_rewatch=yes`, only on a stop the rewatch rules allow.
+    @discardableResult
     func scrobble(
         action: ScrobbleAction,
         imdbId: String?,
@@ -2657,16 +2670,19 @@ actor SimklClient {
         episode: Int?,
         progressPercent: Double,
         minProgress: Int,
+        allowRewatch: Bool = false,
         clientId: String,
         token: String
-    ) async {
-        guard !clientId.isEmpty, !token.isEmpty else { return }
+    ) async -> ScrobbleResult? {
+        guard !clientId.isEmpty, !token.isEmpty else { return nil }
         let ids = Self.trackingIds(imdbId: imdbId, contentId: contentId)
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty else { return nil }
+        // `min_progress` only works in the query; Simkl ignores it in the body.
+        var url = "\(base)/scrobble/\(action.rawValue)?min_progress=\(minProgress)"
+        if allowRewatch { url += "&allow_rewatch=yes" }
         do {
-            // `min_progress` only works in the query; Simkl ignores it in the body.
-            _ = try await IntegrationHTTP.post(
-                "\(base)/scrobble/\(action.rawValue)?min_progress=\(minProgress)",
+            let (status, data) = try await IntegrationHTTP.postJSONRaw(
+                url,
                 headers: headers(clientId: clientId, token: token),
                 json: ScrobbleBody(
                     ids: ids,
@@ -2674,12 +2690,56 @@ actor SimklClient {
                     season: season,
                     episode: episode,
                     progressPercent: progressPercent
-                ),
-                as: EmptyResponse.self
+                )
+            )
+            return Self.scrobbleResult(
+                status: status, data: data, action: action,
+                progress: progressPercent, threshold: Double(minProgress)
             )
         } catch {
             log.error("Simkl scrobble/\(action.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
+    }
+
+    /// `toSimklScrobbleResult`. A 409 on a stop is a success — the account had already counted it.
+    /// Without an `action` in the answer, a stop at or above the threshold was a watch and below
+    /// it a pause.
+    nonisolated static func scrobbleResult(
+        status: Int, data: Data, action: ScrobbleAction, progress: Double, threshold: Double
+    ) -> ScrobbleResult? {
+        let conflictIsSuccess = status == 409 && action == .stop
+        guard (200..<300).contains(status) || conflictIsSuccess else { return nil }
+        let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        func number(_ key: String) -> Double? {
+            if let value = payload[key] as? NSNumber { return value.doubleValue }
+            return (payload[key] as? String).flatMap(Double.init)
+        }
+        let reported = number("progress").map { min(100, max(0, $0)) } ?? min(100, max(0, progress))
+        let outcome: ScrobbleResult.Outcome
+        if conflictIsSuccess {
+            outcome = .scrobble
+        } else if let named = (payload["action"] as? String).flatMap({ ScrobbleResult.Outcome(rawValue: $0.lowercased()) }) {
+            outcome = named
+        } else {
+            switch action {
+            case .start: outcome = .start
+            case .pause: outcome = .pause
+            case .stop: outcome = reported >= threshold ? .scrobble : .pause
+            }
+        }
+        return ScrobbleResult(
+            outcome: outcome,
+            playbackId: (number("id") ?? number("sid")).map { Int64($0) },
+            progress: reported,
+            rewatchId: number("rewatch_id").map { Int64($0) },
+            rewatchStatus: SimklRewatchStatus.fromWire(payload["rewatch_status"] as? String)
+        )
+    }
+
+    /// The ids a scrobble or a write names an item by, as a stored-account target.
+    nonisolated static func trackingMedia(imdbId: String?, contentId: String, title: String? = nil) -> SimklSyncMedia {
+        SimklSyncMedia(title: title, ids: trackingIds(imdbId: imdbId, contentId: contentId))
     }
 
     private struct EmptyBody: Encodable {}
