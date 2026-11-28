@@ -11,7 +11,6 @@ struct CatalogRowView: View {
     let title: String
     var subtitle: String?
     let items: [MetaPreview]
-    var watchedIds: Set<String> = []
     var isLoading: Bool = false
     var showsSeeAll: Bool = true
     /// Rail-local opt-out; the viewer's Layout preference still gates the behaviour.
@@ -72,7 +71,6 @@ struct CatalogRowView: View {
                     ForEach(Array(items.enumerated()), id: \.element.rowKey) { index, item in
                         ContentCard(
                             item: item,
-                            isWatched: watchedIds.contains(item.rowKey),
                             allowsBackdropExpand: backdropExpandEnabled,
                             onFocus: { focused in
                                 onFocusItem?(focused)

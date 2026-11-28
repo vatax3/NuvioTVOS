@@ -392,6 +392,12 @@ final class TmdbSettingsStore: PreferenceStore {
         set { setBool("tmdb_use_episodes", newValue) }
     }
 
+    /// `tmdb_use_season_posters`: TMDB's poster for each season, for the season tabs.
+    var useSeasonPosters: Bool {
+        get { bool("tmdb_use_season_posters", default: false) }
+        set { setBool("tmdb_use_season_posters", newValue) }
+    }
+
     var useTrailers: Bool {
         get { bool("tmdb_use_trailers", default: true) }
         set { setBool("tmdb_use_trailers", newValue) }

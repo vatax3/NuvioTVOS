@@ -378,6 +378,9 @@ struct Video: Codable, Hashable, Identifiable, Sendable {
     /// instead; `fetchInlineStreams` reads them. Carried so `PlaybackAvailability` does not grey
     /// out a title whose streams are already in hand — the manifests would say nothing serves it.
     var hasEmbeddedStreams: Bool = false
+    /// `seasonPoster` (or TMDB's `season_poster_path`) on the video entry — upstream's
+    /// `Video.seasonPoster` (1.2.0-beta.4), the first source the season tabs read.
+    var seasonPoster: String?
 
     /// The score to draw, whichever survived.
     var displayRating: Double? { addonRating ?? tmdbRating }
@@ -481,6 +484,9 @@ struct Meta: Codable, Hashable, Identifiable, Sendable {
     var rawPosterUrl: String?
     var behaviorHints: MetaBehaviorHints?
     var trailers: [MetaTrailer] = []
+    /// `app_extras.seasonPosters` / `seasonPosterByNumber`, by season number (`MetaMapper`'s
+    /// `mapSeasonPosters`). Optional so a meta cached before 1.0.72 still decodes.
+    var seasonPosters: [Int: String]?
 
     var apiType: String { type.apiString(fallback: rawType) }
     var backdropUrl: String? { background ?? landscapePoster ?? poster }

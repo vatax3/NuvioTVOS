@@ -174,14 +174,7 @@ struct PosterOptionsDialog: View {
     /// For a film, whether it was watched. For a series, whether every aired episode was — which
     /// is what decides between offering "mark watched" and "mark unwatched".
     private var isWatched: Bool {
-        guard !preview.isWatchedAsOneItem else {
-            return library.isWatched(videoId: preview.id, threshold: settings.watchedThreshold)
-        }
-        let aired = SeriesWatchedWalk.episodesToMark(in: cachedEpisodes)
-        guard !aired.isEmpty else { return false }
-        return aired.allSatisfy {
-            library.isWatched(videoId: $0.videoId, threshold: settings.watchedThreshold)
-        }
+        library.isTitleWatched(preview, threshold: settings.watchedThreshold)
     }
 
     /// A series is in Continue Watching through whichever episode is in flight, so the removal

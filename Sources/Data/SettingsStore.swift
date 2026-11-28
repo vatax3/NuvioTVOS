@@ -316,8 +316,8 @@ final class AppSettings {
     }
 
     var cardDepthStyle: CardDepthStyle {
-        guard layout.cardDepthEnabled else { return .disabled }
-        return CardDepthStyle(
+        CardDepthStyle(
+            enabled: layout.cardDepthEnabled,
             posters: layout.cardDepthPostersEnabled,
             continueWatching: layout.cardDepthContinueWatchingEnabled,
             episodes: layout.cardDepthEpisodeCardsEnabled,

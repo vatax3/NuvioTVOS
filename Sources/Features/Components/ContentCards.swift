@@ -7,9 +7,14 @@ struct ContentCard: View {
     @Environment(\.posterMetrics) private var metrics
     @Environment(\.customPosterPattern) private var posterPattern
     @Environment(Router.self) private var router
+    @Environment(LibraryStore.self) private var library
+    @Environment(AppSettings.self) private var settings
 
     let item: MetaPreview
-    var isWatched: Bool = false
+    /// Left nil, the card reads it from the library (`LibraryStore.isTitleWatched`), as every
+    /// upstream poster surface shows the badge: Home rows, collections, See All, search,
+    /// Discover, the library, cast filmographies, More like this.
+    var isWatched: Bool? = nil
     /// Rails may suppress the expansion locally (the Grid layout does); the viewer's Layout
     /// preference still has the final say.
     var allowsBackdropExpand: Bool = true
@@ -127,7 +132,7 @@ struct ContentCard: View {
                 expandedOverlay
             }
 
-            if isWatched {
+            if showsWatched {
                 watchedBadge
             }
         }
@@ -167,6 +172,10 @@ struct ContentCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .allowsHitTesting(false)
+    }
+
+    private var showsWatched: Bool {
+        isWatched ?? library.isTitleWatched(item, threshold: settings.watchedThreshold)
     }
 
     private var watchedBadge: some View {
@@ -463,7 +472,7 @@ struct EpisodeCard: View {
                 }
                 .frame(width: tokens.width, height: tokens.width / NuvioTheme.media.thumbnailAspectRatio)
                 .background(colors.backgroundCard)
-                .cardDepth(.episode, cornerRadius: tokens.cornerRadius)
+                .cardDepth(.episode, cornerRadius: tokens.cornerRadius, fallbackBorderAlpha: 0.12)
             }
             .buttonStyle(NuvioCardButtonStyle(cornerRadius: tokens.cornerRadius))
             // The same gesture the poster carries, and it was broken the same way: until

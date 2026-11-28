@@ -79,35 +79,41 @@ extension EnvironmentValues {
 
 // MARK: - Card depth
 //
-// Port of the `CardDepth*` preferences: cards get an inner edge shading pass plus a diagonal
-// sheen so artwork reads as a physical tile rather than a flat crop. Each surface (posters,
-// continue watching, episodes, cast, trailers) opts in separately.
+// Port of upstream's `CardDepthStyle` and `CardDepthEffect.kt` (1.2.0-beta.4): a 1 dp white rim
+// whose brightness falls from the top edge towards the bottom, and a white sheen over the top
+// 22% of the card. Off by default, as upstream's is. Each surface (posters, continue watching,
+// episodes, cast, trailers) opts in separately. Through 1.0.71 this was a renderer of our own
+// (dark edges, a diagonal sheen) on the same synced keys, with other defaults, so the two apps
+// drew different cards from one setting.
 
 struct CardDepthStyle: Equatable {
+    var enabled: Bool
     var posters: Bool
     var continueWatching: Bool
     var episodes: Bool
     var cast: Bool
     var trailers: Bool
+    /// 0…1 here; upstream's 0…100 divided by 100 (`LayoutSettingsStore.depthFraction`).
     var edgeStrength: Double
     var edgeCoverage: Double
     var sheenStrength: Double
 
-    static let `default` = CardDepthStyle(
-        posters: true, continueWatching: true, episodes: true,
-        cast: false, trailers: false,
-        edgeStrength: 0.5, edgeCoverage: 0.35, sheenStrength: 0.4
-    )
+    /// `DEFAULT_CARD_DEPTH_EDGE_STRENGTH`, `_SHEEN_STRENGTH`, `_EDGE_COVERAGE`: 28, 10, 0.
+    static let defaultEdgeStrength = 0.28
+    static let defaultSheenStrength = 0.10
+    static let defaultEdgeCoverage = 0.0
 
-    static let disabled = CardDepthStyle(
-        posters: false, continueWatching: false, episodes: false,
-        cast: false, trailers: false,
-        edgeStrength: 0, edgeCoverage: 0, sheenStrength: 0
+    static let `default` = CardDepthStyle(
+        enabled: false,
+        posters: true, continueWatching: true, episodes: true, cast: true, trailers: true,
+        edgeStrength: defaultEdgeStrength, edgeCoverage: defaultEdgeCoverage, sheenStrength: defaultSheenStrength
     )
 
     enum Surface { case poster, continueWatching, episode, cast, trailer }
 
+    /// `isEnabledFor`: the master switch and the surface's own.
     func isEnabled(_ surface: Surface) -> Bool {
+        guard enabled else { return false }
         switch surface {
         case .poster: return posters
         case .continueWatching: return continueWatching
@@ -116,6 +122,18 @@ struct CardDepthStyle: Equatable {
         case .trailer: return trailers
         }
     }
+
+    /// `cardDepthVisual`'s rim: full strength at the top, `0.33 + 0.67 × coverage` of it at the
+    /// middle, `coverage` of it at the bottom.
+    var rimAlphas: [Double] {
+        let top = min(1, max(0, edgeStrength))
+        let coverage = min(1, max(0, edgeCoverage))
+        return [top, top * (0.33 + 0.67 * coverage), top * coverage]
+    }
+
+    /// The sheen's alpha at the top edge; it fades out over `sheenHeightFraction` of the height.
+    var sheenAlpha: Double { min(1, max(0, sheenStrength)) }
+    static let sheenHeightFraction = 0.22
 }
 
 private struct CardDepthStyleKey: EnvironmentKey {
@@ -129,62 +147,51 @@ extension EnvironmentValues {
     }
 }
 
-/// Draws the edge shading and sheen over artwork. Non-interactive, so it never affects focus.
+/// Draws the rim and sheen over artwork. Non-interactive, so it never affects focus.
 struct CardDepthOverlay: View {
     @Environment(\.cardDepth) private var depth
 
     let surface: CardDepthStyle.Surface
     var cornerRadius: CGFloat
+    /// `fallbackBorderAlpha`: a plain white rim drawn when depth is off for this surface. Only
+    /// the episode cards ask for one (0.12 upstream).
+    var fallbackBorderAlpha: Double = 0
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if depth.isEnabled(surface) {
+            let rim = depth.rimAlphas
             ZStack {
-                // Both vertical edges darken inward over `edgeCoverage` of the width.
-                LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(edgeAlpha), location: 0),
-                        .init(color: .clear, location: coverage),
-                        .init(color: .clear, location: 1 - coverage),
-                        .init(color: .black.opacity(edgeAlpha), location: 1)
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-
-                // Plus a softer pass along the bottom, which is where Compose grounds the tile.
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 1 - coverage),
-                        .init(color: .black.opacity(edgeAlpha * 0.8), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-
-                LinearGradient(
-                    stops: [
-                        .init(color: .white.opacity(sheenAlpha), location: 0),
-                        .init(color: .clear, location: 0.45)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                if depth.sheenAlpha > 0 {
+                    GeometryReader { proxy in
+                        LinearGradient(
+                            colors: [.white.opacity(depth.sheenAlpha), .clear],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .frame(height: proxy.size.height * CardDepthStyle.sheenHeightFraction)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                }
+                if rim[0] > 0 {
+                    shape.strokeBorder(
+                        LinearGradient(colors: rim.map { Color.white.opacity($0) }, startPoint: .top, endPoint: .bottom),
+                        lineWidth: dp(1)
+                    )
+                }
             }
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .clipShape(shape)
             .allowsHitTesting(false)
+        } else if fallbackBorderAlpha > 0 {
+            shape.strokeBorder(Color.white.opacity(fallbackBorderAlpha), lineWidth: dp(1))
+                .allowsHitTesting(false)
         }
     }
-
-    /// Preferences arrive as 0…1 sliders; these caps keep the extremes from crushing artwork.
-    private var edgeAlpha: Double { min(1, max(0, depth.edgeStrength)) * 0.55 }
-    private var sheenAlpha: Double { min(1, max(0, depth.sheenStrength)) * 0.22 }
-    private var coverage: Double { min(0.49, max(0.01, depth.edgeCoverage)) }
 }
 
 extension View {
     /// Applies the depth treatment for one card surface.
-    func cardDepth(_ surface: CardDepthStyle.Surface, cornerRadius: CGFloat) -> some View {
-        overlay { CardDepthOverlay(surface: surface, cornerRadius: cornerRadius) }
+    func cardDepth(_ surface: CardDepthStyle.Surface, cornerRadius: CGFloat, fallbackBorderAlpha: Double = 0) -> some View {
+        overlay { CardDepthOverlay(surface: surface, cornerRadius: cornerRadius, fallbackBorderAlpha: fallbackBorderAlpha) }
     }
 }
 

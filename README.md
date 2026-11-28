@@ -100,7 +100,7 @@ independent on purpose.
 | --- | --- |
 | Shell | Modern floating pill that blooms into the glass sidebar panel on D-pad Left, or a hidden sidebar for full-width content; classic always-open rail as an option |
 | Home | All three layouts — Modern (full-bleed hero), Classic, Grid |
-| Detail | Hero + actions, seasons/episodes, cast, networks/studios, collections, comments, More like this |
+| Detail | Hero + actions, seasons/episodes (with optional season posters), cast, networks/studios, collections, comments, More like this |
 | Cast | Person photo, biography and filmography (TMDB) |
 | Browse | Paged TMDB listings for a network or studio |
 | Streams | Grouped per addon and per scraper, quality/HDR/codec/size/seeder chips, debrid cache state, resume progress for what you are part-way through |

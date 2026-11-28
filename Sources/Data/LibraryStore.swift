@@ -297,6 +297,18 @@ final class LibraryStore {
         progress[videoId]?.isFinished(threshold: threshold) ?? false
     }
 
+    /// A title as one card shows it — upstream's `movieWatchedStatus` (1.2.0-beta.4). A film, or any
+    /// one-video type, is watched when its own id is. A series is when every aired episode is;
+    /// upstream reads that from the episode lists its Continue Watching pipeline fetched, and
+    /// here from the episodes cached for the series, so one never opened on this device has no
+    /// badge rather than a guessed one. The poster menu's watched row reads the same answer.
+    func isTitleWatched(_ preview: MetaPreview, threshold: Double) -> Bool {
+        guard !preview.isWatchedAsOneItem else { return isWatched(videoId: preview.id, threshold: threshold) }
+        let aired = SeriesWatchedWalk.episodesToMark(in: seriesEpisodes[preview.id] ?? [])
+        guard !aired.isEmpty else { return false }
+        return aired.allSatisfy { isWatched(videoId: $0.videoId, threshold: threshold) }
+    }
+
     /// The next moment Continue Watching changes on its own: the soonest release, after `now`,
     /// of an episode of a series the viewer has watched. An unaired next episode is either shown
     /// as upcoming or left out, and its airing changes the rail with nothing else changing.

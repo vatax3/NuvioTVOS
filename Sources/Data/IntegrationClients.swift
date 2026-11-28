@@ -622,6 +622,29 @@ actor TMDBClient {
         }
     }
 
+    /// Each season's poster, specials included — what `tmdb_use_season_posters` turns on.
+    /// Upstream reads `poster_path` from each season's episode request; the show's own season list
+    /// carries the same poster for every season in one request.
+    func seasonPosters(tmdbId: Int, apiKey: String, language: String) async -> [Int: String] {
+        guard !apiKey.isEmpty else { return [:] }
+        struct Season: Decodable { let season_number: Int?; let poster_path: String? }
+        struct Show: Decodable { let seasons: [Season]? }
+        guard let show = try? await IntegrationHTTP.get(
+            "\(base)/tv/\(tmdbId)?api_key=\(apiKey)&language=\(language)", as: Show.self
+        ) else { return [:] }
+        return Self.seasonPosters(show.seasons?.map { ($0.season_number, $0.poster_path) } ?? [])
+    }
+
+    /// `"https://image.tmdb.org/t/p/w500$posterPath"` for every season with a non-blank path.
+    nonisolated static func seasonPosters(_ seasons: [(number: Int?, posterPath: String?)]) -> [Int: String] {
+        var posters: [Int: String] = [:]
+        for season in seasons {
+            guard let number = season.number, let path = season.posterPath?.nilIfBlank else { continue }
+            posters[number] = "https://image.tmdb.org/t/p/w500\(path)"
+        }
+        return posters
+    }
+
     /// The show's regular seasons and how many episodes each has (specials left out), for
     /// `EpisodeNumbering`. Empty when TMDB has nothing or no key is set.
     func seasonCounts(tmdbId: Int, apiKey: String) async -> [Int: Int] {

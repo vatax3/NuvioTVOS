@@ -283,6 +283,22 @@ struct VideoDTO: Decodable {
     /// the video entry in their meta response. `fetchInlineStreams` is the fallback that reads
     /// them, matching `StreamRepositoryImpl.fetchInlineStreamsFromMeta`.
     var streams: [Failable<StreamDTO>]?
+    /// Upstream's two spellings of a video's season poster (`VideoDto`, 1.2.0-beta.4).
+    var seasonPoster: String?
+    var season_poster_path: String?
+}
+
+/// `app_extras.seasonPosters`, which upstream reads as `Any?`: an object keyed by season number,
+/// or an array in season order whose entries may be null.
+struct SeasonPostersDTO: Decodable {
+    var keyed: [String: Failable<String>]?
+    var list: [Failable<String>]?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        keyed = try? container.decode([String: Failable<String>].self)
+        list = keyed == nil ? try? container.decode([Failable<String>].self) : nil
+    }
 }
 
 struct AppExtrasCastMemberDTO: Decodable {
@@ -297,6 +313,8 @@ struct AppExtrasDTO: Decodable {
     var directors: [AppExtrasCastMemberDTO]?
     var writers: [AppExtrasCastMemberDTO]?
     var certification: String?
+    var seasonPosters: SeasonPostersDTO?
+    var seasonPosterByNumber: SeasonPostersDTO?
 }
 
 struct MetaDTO: Decodable {
@@ -767,6 +785,7 @@ enum StremioMapper {
         if castMembers.isEmpty {
             castMembers = dto.cast.map { MetaCastMember(name: $0) }
         }
+        let videos = (dto.videos ?? []).compactMap(video)
 
         return Meta(
             id: id,
@@ -787,7 +806,7 @@ enum StremioMapper {
             writer: writers,
             cast: dto.cast,
             castMembers: castMembers,
-            videos: (dto.videos ?? []).compactMap(video),
+            videos: videos,
             ageRating: extras?.certification?.nilIfBlank,
             country: dto.country?.nilIfBlank,
             awards: dto.awards?.nilIfBlank,
@@ -801,7 +820,8 @@ enum StremioMapper {
             behaviorHints: dto.behaviorHints.map {
                 MetaBehaviorHints(defaultVideoId: $0.defaultVideoId, hasScheduledVideos: $0.hasScheduledVideos)
             },
-            trailers: (dto.trailers ?? []).map(trailer)
+            trailers: (dto.trailers ?? []).map(trailer),
+            seasonPosters: Optional(seasonPosters(extras, videos: videos)).flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 
@@ -822,8 +842,50 @@ enum StremioMapper {
             available: dto.available?.value,
             // Zero is how an addon says "no score", not a score of zero.
             addonRating: dto.rating?.value.flatMap { $0 > 0 ? $0 : nil },
-            hasEmbeddedStreams: !(dto.streams ?? []).compacted().isEmpty
+            hasEmbeddedStreams: !(dto.streams ?? []).compacted().isEmpty,
+            // `(seasonPoster ?: seasonPosterPath)?.trim()?.takeIf { it.isNotBlank() }`: a blank
+            // `seasonPoster` does not fall through to the path.
+            seasonPoster: (dto.seasonPoster ?? dto.season_poster_path)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
         )
+    }
+
+    /// Port of `mapSeasonPosters` / `parseKeyedSeasonPosters` (`MetaMapper.kt`, 1.2.0-beta.4).
+    /// A keyed object wins; an array is matched to the meta's seasons in order, with specials
+    /// taking the leading entry only when it is null and the rest line up with regular seasons.
+    static func seasonPosters(_ extras: AppExtrasDTO?, videos: [Video]) -> [Int: String] {
+        func keyedPosters(_ value: SeasonPostersDTO?) -> [Int: String] {
+            var posters: [Int: String] = [:]
+            for (key, poster) in value?.keyed ?? [:] {
+                guard let season = Int(key.trimmingCharacters(in: .whitespacesAndNewlines)),
+                      let url = poster.value?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                else { continue }
+                posters[season] = url
+            }
+            return posters
+        }
+        let keyed = keyedPosters(extras?.seasonPosters)
+        let either = keyed.isEmpty ? keyedPosters(extras?.seasonPosterByNumber) : keyed
+        if !either.isEmpty { return either }
+
+        guard let posters = extras?.seasonPosters?.list else { return [:] }
+        let seasons = Array(Set(videos.compactMap(\.season).filter { $0 >= 0 })).sorted()
+        let positive = seasons.filter { $0 > 0 }
+        let posterSeasons: [Int]
+        if seasons.count == posters.count {
+            posterSeasons = seasons
+        } else if positive.count == posters.count {
+            posterSeasons = positive
+        } else if !positive.isEmpty, posters.count == positive.count + 1, posters.first?.value == nil {
+            posterSeasons = [0] + positive
+        } else {
+            posterSeasons = (0..<posters.count).map { $0 + 1 }
+        }
+        var result: [Int: String] = [:]
+        for (index, poster) in posters.enumerated() {
+            guard let url = poster.value?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank else { continue }
+            result[posterSeasons[index]] = url
+        }
+        return result
     }
 
     static func stream(from dto: StreamDTO, addonName: String, addonLogo: String?) -> Stream {

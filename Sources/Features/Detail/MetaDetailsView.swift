@@ -649,7 +649,18 @@ struct EpisodesSection: View {
                 .foregroundStyle(colors.textPrimary)
                 .padding(.horizontal, NuvioTheme.components.row.horizontalPadding)
 
-            if model.seasons.count > 1 {
+            if model.seasons.count > 1, settings.layout.detailSeasonPostersEnabled,
+               let posters = MetaDetailsViewModel.seasonPosterTabs(
+                   seasons: model.seasons, meta: meta,
+                   tmdb: settings.tmdb.useSeasonPosters ? model.tmdbSeasonPosters : [:]
+               ) {
+                SeasonPosterTabs(
+                    seasons: model.seasons,
+                    posters: posters,
+                    label: { "Season \($0)" },
+                    selection: Binding(get: { model.selectedSeason }, set: { model.selectedSeason = $0 })
+                )
+            } else if model.seasons.count > 1 {
                 ChipRow(title: "Season") {
                     ForEach(model.seasons, id: \.self) { season in
                         NuvioChip(

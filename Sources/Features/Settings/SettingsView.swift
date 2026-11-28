@@ -718,19 +718,7 @@ struct LayoutSettingsContent: View {
                 )
             }
 
-            SettingsCard(title: L10n.text("settings.layout.card_depth", fallback: "Card depth")) {
-                SettingsToggle(title: L10n.text("settings.layout.depth_effect", fallback: "Depth effect"), systemImage: "cube.transparent", isOn: $layout.cardDepthEnabled)
-                if layout.cardDepthEnabled {
-                    SettingsToggle(title: L10n.text("settings.section.posters", fallback: "Posters"), isOn: $layout.cardDepthPostersEnabled)
-                    SettingsToggle(title: L10n.text("settings.section.continue_watching", fallback: "Continue Watching"), isOn: $layout.cardDepthContinueWatchingEnabled)
-                    SettingsToggle(title: L10n.text("settings.layout.episode_cards", fallback: "Episode cards"), isOn: $layout.cardDepthEpisodeCardsEnabled)
-                    SettingsToggle(title: L10n.text("settings.section.cast", fallback: "Cast"), isOn: $layout.cardDepthCastEnabled)
-                    SettingsToggle(title: L10n.text("settings.section.trailers", fallback: "Trailers"), isOn: $layout.cardDepthTrailersEnabled)
-                    SettingsDecimalStepperRow(title: L10n.text("settings.layout.edge_strength", fallback: "Edge strength"), value: $layout.cardDepthEdgeStrength, range: 0...1, step: 0.05, format: { String(format: "%.0f%%", $0 * 100) })
-                    SettingsDecimalStepperRow(title: L10n.text("settings.layout.edge_coverage", fallback: "Edge coverage"), value: $layout.cardDepthEdgeCoverage, range: 0...1, step: 0.05, format: { String(format: "%.0f%%", $0 * 100) })
-                    SettingsDecimalStepperRow(title: L10n.text("settings.layout.sheen", fallback: "Sheen"), value: $layout.cardDepthSheenStrength, range: 0...1, step: 0.05, format: { String(format: "%.0f%%", $0 * 100) })
-                }
-            }
+            CardDepthSettingsSection(layout: layout)
 
             SettingsCard(title: L10n.text("settings.section.ratings", fallback: "Ratings")) {
                 SettingsOptionRow(title: L10n.text("settings.layout.on_home", fallback: "On Home"), selection: $layout.homeRatingsVisibility)
@@ -761,6 +749,11 @@ struct LayoutSettingsContent: View {
                 )
                 SettingsToggle(title: L10n.text("settings.layout.use_episode_thumbnails", fallback: "Use episode thumbnails"), isOn: $layout.useEpisodeThumbnailsInContinueWatching)
                 SettingsToggle(title: L10n.text("settings.layout.blur_next_up", fallback: "Blur next-up artwork"), subtitle: L10n.text("settings.layout.blur_next_up_subtitle", fallback: "Avoid spoilers in the rail"), isOn: $layout.blurContinueWatchingNextUp)
+                SettingsToggle(
+                    title: L10n.text("settings.layout.season_posters", fallback: "Season Posters"),
+                    subtitle: L10n.text("settings.layout.season_posters_sub", fallback: "Show seasons as posters instead of text tabs when available."),
+                    isOn: $layout.detailSeasonPostersEnabled
+                )
                 SettingsToggle(title: L10n.text("settings.layout.blur_unwatched", fallback: "Blur unwatched episode stills"), isOn: $layout.blurUnwatchedEpisodes)
                 SettingsToggle(title: L10n.text("settings.layout.next_up_furthest", fallback: "Next up from furthest episode"), isOn: $layout.nextUpFromFurthestEpisode)
                 SettingsToggle(title: L10n.text("settings.layout.show_unaired", fallback: "Show unaired next up"), isOn: $layout.showUnairedNextUp)

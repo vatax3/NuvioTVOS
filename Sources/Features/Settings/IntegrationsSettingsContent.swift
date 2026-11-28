@@ -510,6 +510,11 @@ struct TmdbSettingsCard: View {
                     SettingsToggle(title: L10n.text("settings.integrations.runtime_details", fallback: "Runtime and details"), isOn: $tmdb.useDetails)
                     SettingsToggle(title: L10n.text("settings.integrations.cast", fallback: "Cast"), isOn: $tmdb.useCredits)
                     SettingsToggle(title: L10n.text("settings.integrations.episode_data", fallback: "Episode data"), isOn: $tmdb.useEpisodes)
+                    SettingsToggle(
+                        title: L10n.text("settings.integrations.season_posters", fallback: "Season Posters"),
+                        subtitle: L10n.text("settings.integrations.season_posters_sub", fallback: "Season posters from TMDB for the season tabs on the details page"),
+                        isOn: $tmdb.useSeasonPosters
+                    )
                     SettingsToggle(title: L10n.text("settings.integrations.trailers", fallback: "Trailers"), isOn: $tmdb.useTrailers)
                     SettingsToggle(title: L10n.text("settings.integrations.networks", fallback: "Networks"), isOn: $tmdb.useNetworks)
                     SettingsToggle(title: L10n.text("settings.integrations.production_companies", fallback: "Production companies"), isOn: $tmdb.useProductions)

@@ -23,6 +23,8 @@ final class MetaDetailsViewModel {
     private var tmdbSeasonCounts: [Int: Int]?
     /// Every TMDB season, fetched once, only when the addon numbers seasons differently.
     private var allSeasonDetails: [TMDBClient.EpisodeDetail]?
+    /// TMDB's poster per season, when `tmdb_use_season_posters` is on.
+    private(set) var tmdbSeasonPosters: [Int: String] = [:]
 
     private let client: StremioClient
 
@@ -31,6 +33,23 @@ final class MetaDetailsViewModel {
     }
 
     var seasons: [Int] { meta?.seasons ?? [] }
+
+    /// Port of `resolveSeasonPosters` and the `SeasonPosterTabsStyle` built from it
+    /// (`EpisodesSection.kt` / `MetaDetailsScreen.kt`, 1.2.0-beta.4). A season's poster is TMDB's
+    /// when that source is on, else the first of its videos' `seasonPoster`, else
+    /// `app_extras.seasonPosters`. Nil — text tabs — unless at least one season has one; a season
+    /// without one shows the series poster, and a placeholder when there is none either.
+    nonisolated static func seasonPosterTabs(seasons: [Int], meta: Meta, tmdb: [Int: String]) -> [Int: String?]? {
+        var found: [Int: String] = [:]
+        for season in seasons {
+            let poster = tmdb[season]?.nilIfBlank
+                ?? meta.videos.first { $0.season == season && $0.seasonPoster?.nilIfBlank != nil }?.seasonPoster
+                ?? meta.seasonPosters?[season]?.nilIfBlank
+            if let poster { found[season] = poster }
+        }
+        guard !found.isEmpty else { return nil }
+        return Dictionary(uniqueKeysWithValues: seasons.map { ($0, found[$0] ?? meta.poster) })
+    }
 
     /// Which season the picker should open on, given the episode the viewer is up to.
     ///
@@ -248,6 +267,12 @@ final class MetaDetailsViewModel {
         }
 
         await loadCollection(result.collection, meta: merged, settings: settings)
+
+        if settings.tmdb.useSeasonPosters, merged.type == .series, let tmdbId = result.tmdbId {
+            tmdbSeasonPosters = await TMDBClient.shared.seasonPosters(
+                tmdbId: tmdbId, apiKey: settings.tmdb.apiKey, language: settings.tmdb.language
+            )
+        }
 
         await enrichEpisodes(season: selectedSeason, settings: settings)
     }

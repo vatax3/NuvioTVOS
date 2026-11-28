@@ -207,7 +207,7 @@ final class LayoutSettingsStore: PreferenceStore {
     // MARK: - Card depth
 
     var cardDepthEnabled: Bool {
-        get { bool("card_depth_enabled", default: true) }
+        get { bool("card_depth_enabled", default: CardDepthStyle.default.enabled) }
         set { setBool("card_depth_enabled", newValue) }
     }
 
@@ -227,12 +227,12 @@ final class LayoutSettingsStore: PreferenceStore {
     }
 
     var cardDepthCastEnabled: Bool {
-        get { bool("card_depth_cast_enabled", default: false) }
+        get { bool("card_depth_cast_enabled", default: CardDepthStyle.default.cast) }
         set { setBool("card_depth_cast_enabled", newValue) }
     }
 
     var cardDepthTrailersEnabled: Bool {
-        get { bool("card_depth_trailers_enabled", default: false) }
+        get { bool("card_depth_trailers_enabled", default: CardDepthStyle.default.trailers) }
         set { setBool("card_depth_trailers_enabled", newValue) }
     }
 
@@ -243,19 +243,30 @@ final class LayoutSettingsStore: PreferenceStore {
     }
 
     var cardDepthEdgeStrength: Double {
-        get { Self.depthFraction(double("card_depth_edge_strength", default: 0.5)) }
+        get { Self.depthFraction(double("card_depth_edge_strength", default: CardDepthStyle.defaultEdgeStrength)) }
         set { setDouble("card_depth_edge_strength", newValue) }
     }
 
     var cardDepthEdgeCoverage: Double {
-        get { Self.depthFraction(double("card_depth_edge_coverage", default: 0.35)) }
+        get { Self.depthFraction(double("card_depth_edge_coverage", default: CardDepthStyle.defaultEdgeCoverage)) }
         set { setDouble("card_depth_edge_coverage", newValue) }
     }
 
     var cardDepthSheenStrength: Double {
-        get { Self.depthFraction(double("card_depth_sheen_strength", default: 0.4)) }
+        get { Self.depthFraction(double("card_depth_sheen_strength", default: CardDepthStyle.defaultSheenStrength)) }
         set { setDouble("card_depth_sheen_strength", newValue) }
     }
+
+    /// `resetCardDepthStyle`: every depth key back to its default, the switch and surfaces too.
+    func resetCardDepth() {
+        for key in Self.cardDepthKeys { remove(key) }
+    }
+
+    nonisolated static let cardDepthKeys = [
+        "card_depth_enabled", "card_depth_edge_strength", "card_depth_sheen_strength",
+        "card_depth_edge_coverage", "card_depth_posters_enabled", "card_depth_continue_watching_enabled",
+        "card_depth_episode_cards_enabled", "card_depth_cast_enabled", "card_depth_trailers_enabled",
+    ]
 
     // MARK: - Catalog presentation
 
@@ -338,6 +349,12 @@ final class LayoutSettingsStore: PreferenceStore {
     var blurUnwatchedEpisodes: Bool {
         get { bool("blur_unwatched_episodes", default: false) }
         set { setBool("blur_unwatched_episodes", newValue) }
+    }
+
+    /// `detail_season_posters_enabled`: the season tabs as posters when any season has one.
+    var detailSeasonPostersEnabled: Bool {
+        get { bool("detail_season_posters_enabled", default: false) }
+        set { setBool("detail_season_posters_enabled", newValue) }
     }
 
     /// `dismissed_next_up_keys`: series the viewer has waved out of the rail.
