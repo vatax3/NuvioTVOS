@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.70",
+          "buildVersion": "72",
+          "date": "2026-11-28",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.3](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.3).\n\n### Added\n- **Simkl rewatch tracking** (Settings → Integrations → Simkl → Track Rewatches), for Simkl Pro and VIP accounts. Watching again a title finished more than two days ago can now be recorded on Simkl as a separate rewatch session, without changing the original watch.\n  - **Automatic** records a rewatch whenever a finished title is played to the end again.\n  - **Semi-automatic** asks once, before the playback starts, whether to start a rewatch session; the rest of that series' episodes are then recorded without asking.\n  - **Off**, the default, records nothing.\n  - On other Simkl plans the setting stays off and shows how to upgrade, with the Simkl plan page as a QR code to open on a phone.\n- Rewatch sessions already on the Simkl account are read in the background, ready for Continue Watching and episode lists to follow them in a later release.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.70/Nuvio-1.0.70-tvOS-unsigned.ipa",
+          "size": 41604431,
+          "minOSVersion": "18.0",
+          "sha256": "bbb1d97552f34c5013e74fd48951bce71faf281451d8c3cfaeca40c0df7e8330"
+        },
+        {
           "version": "1.0.69",
           "buildVersion": "71",
           "date": "2026-11-25",
@@ -616,11 +626,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.69",
-      "versionDate": "2026-11-25",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.3](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.3).\n\n### Added\n- **ASS/SSA subtitle style**: styled subtitle tracks (ASS and SSA, common for anime) now have a style of their own. By default they keep the file's fonts, colours and sign placement. A size other than 100% resizes them, and **Customize ASS/SSA** in the player's subtitle appearance panel applies a full style of your own. While such a track plays, the panel edits that style.\n- **Blu-ray and DVD images**: `.iso` links now play, always on the AetherEngine player. When a disc has several titles, **Disc titles** in the player lists them: the main feature and its extras. An extra never counts as watching the title, and when it ends or fails the feature resumes where it was left.\n- **Simkl watched threshold** (Settings → Integrations → Simkl): choose from 80% to 100% where Simkl counts a playback as watched. When the end credits are known (from IntroDB), they decide instead. With Simkl as the progress source, the app marks a title watched at the same point.\n- **Stream type in the playback statistics**: the statistics overlay now starts with the kind of source playing (Cloud, Local, or Direct with its addon).\n\n### Changed\n- **\"Apply to styled subtitles\" is replaced** by the ASS/SSA style above. A profile that applied size and position keeps its size for styled tracks; one that applied its style to everything has Customize ASS/SSA switched on with its current style.\n- **Debrid file selection in season packs** follows the Android TV app: the file the addon named first (also when one name says \"&\" and the other \"and\"), then the requested episode's number (such as S01E05) in a file name. When neither matches, the source fails and automatic source selection can move on, instead of playing the largest file, which in a season pack is the wrong episode. TorBox and Premiumize now also use the addon's file index.\n- **Subtitle format names** use the Android TV app's names, including DVB.\n\n### Fixed\n- **Automatic source fallback with the AetherEngine and MPV players**: when an auto-selected source failed to open, playback stopped on an error instead of moving on to the next matching source, and the broken link was kept for reuse. It now moves on, and the broken link is not kept.\n- **Subtitle size and position synced with the Android TV app**: both apps store these settings under the same names in different units, so a size or position set on one appeared wrong on the other (an Android size could make subtitles fill the screen). Both are now converted, and a size already affected is corrected.\n- **Card depth settings synced with the Android TV app** are converted the same way.\n- **Subtitle size on styled tracks**: the size setting never reached ASS/SSA tracks. It now does.\n- **Top Shelf** updates when Continue Watching changes, instead of whenever the system next refreshes it, and lists the same titles as Continue Watching (titles between 90% and 95% were missing).\n- **Simkl resume points** close to the end no longer drop out of Continue Watching as if watched.\n- **Usenet (NZB) streams from addons** are no longer mistaken for links to open or torrents to resolve. They are listed but cannot be played.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.69/Nuvio-1.0.69-tvOS-unsigned.ipa",
-      "size": 41457850,
+      "version": "1.0.70",
+      "versionDate": "2026-11-28",
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.3](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.3).\n\n### Added\n- **Simkl rewatch tracking** (Settings → Integrations → Simkl → Track Rewatches), for Simkl Pro and VIP accounts. Watching again a title finished more than two days ago can now be recorded on Simkl as a separate rewatch session, without changing the original watch.\n  - **Automatic** records a rewatch whenever a finished title is played to the end again.\n  - **Semi-automatic** asks once, before the playback starts, whether to start a rewatch session; the rest of that series' episodes are then recorded without asking.\n  - **Off**, the default, records nothing.\n  - On other Simkl plans the setting stays off and shows how to upgrade, with the Simkl plan page as a QR code to open on a phone.\n- Rewatch sessions already on the Simkl account are read in the background, ready for Continue Watching and episode lists to follow them in a later release.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.70/Nuvio-1.0.70-tvOS-unsigned.ipa",
+      "size": 41604431,
       "minOSVersion": "18.0"
     }
   ],
