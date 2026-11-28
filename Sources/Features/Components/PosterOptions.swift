@@ -114,6 +114,8 @@ struct PosterOptionsRequest: Identifiable, Hashable {
     var isNextUpSuggestion: Bool = false
     /// The episode a Continue Watching card stands for. Nil from every other surface.
     var continueWatchingEpisode: Episode? = nil
+    /// The Simkl rewatch run a Continue Watching card follows, when it does.
+    var rewatchRun: RewatchRunPosition? = nil
     var id: String { preview.rowKey }
 
     struct Episode: Hashable {
@@ -131,6 +133,7 @@ struct PosterOptionsDialog: View {
     @Environment(Router.self) private var router
     @Environment(AddonStore.self) private var addons
     @Environment(RemoteProgressService.self) private var remoteProgress
+    @Environment(SimklAccountStore.self) private var simklAccount
     /// Its own instance: the service is per-screen state elsewhere too, and the dialog
     /// outlives none of its writes — each one is fired and reported by `lastResult` nowhere.
     @State private var tracking = TrackingWriteService()
@@ -337,9 +340,16 @@ struct PosterOptionsDialog: View {
             }
 
         case .dismissNextUp:
-            settings.layout.dismissedNextUpKeys = NextUpDismissal.adding(
-                contentId: preview.id, to: settings.layout.dismissedNextUpKeys
-            )
+            if let run = request.rewatchRun {
+                // A run card is the account's run: removing it closes the run on Simkl
+                // (`closeRunningRewatchFor`), and no dismissal is saved — a later run of the
+                // series must still show. The card stays until the account says it is closed.
+                Task { await closeRewatchRun(run) }
+            } else {
+                settings.layout.dismissedNextUpKeys = NextUpDismissal.adding(
+                    contentId: preview.id, to: settings.layout.dismissedNextUpKeys
+                )
+            }
 
         case .manageLists:
             // The picker replaces this dialog rather than stacking on it: two overlays deep, the
@@ -398,6 +408,17 @@ struct PosterOptionsDialog: View {
         )
     }
 
+    /// Closes every running session of the run, each on its own Simkl item, then reads the account.
+    private func closeRewatchRun(_ run: RewatchRunPosition) async {
+        let tracking = settings.tracking
+        let writer = SimklRewatchWriter(clientId: tracking.simklClientId, token: tracking.simklAccessToken)
+        for session in SimklRewatchRuns.runningSessions(of: run.contentId, in: simklAccount.snapshot.rewatchSessions) {
+            guard let media = session.media, let id = session.rewatchId else { continue }
+            _ = await writer.close(media: media, rewatchId: id)
+        }
+        await simklAccount.refresh(tracking: tracking, force: true)
+    }
+
     /// Marks the one episode a Continue Watching card stands for, locally and on the tracking
     /// service, the same write the episode list makes.
     private func markEpisode(_ episode: PosterOptionsRequest.Episode) async {
@@ -410,6 +431,11 @@ struct PosterOptionsDialog: View {
             episode: episode.episode,
             duration: max(duration, 1)
         )
+        // A run card moves on at once (`optimisticRewatchRunFor`), stamped after the local mark so
+        // the run stays the newer position; the mark itself goes to Simkl as a rewatch.
+        if let run = request.rewatchRun {
+            simklAccount.advanceOptimistically(run, toSeason: episode.season, episode: episode.episode)
+        }
         guard let imdb = preview.imdbId?.nilIfBlank else { return }
         await tracking.watched(
             imdbId: imdb,
@@ -422,6 +448,7 @@ struct PosterOptionsDialog: View {
             videoId: episode.videoId,
             numbering: .init(contentId: preview.id, library: library, addons: addons),
             removing: false,
+            simklAccount: simklAccount,
             settings: settings
         )
     }

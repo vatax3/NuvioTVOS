@@ -187,4 +187,52 @@ enum SimklRewatchRuns {
             $0.isRewatch && $0.rewatchId == rewatchId && $0.rewatchStatus?.nilIfBlank != nil && !$0.isRunningRewatchSession
         }
     }
+
+    /// `markContinuesRunningRewatch`: the account can report a watched title with counts and no
+    /// episode rows, so the exact prior-watch lookup misses. The run position is then the only
+    /// history left: a mark of the episode right after it, or of one the session already holds, is
+    /// the run's own step and travels as a rewatch. Read only when there are no episode rows at all.
+    static func markContinuesRunning(_ target: SimklPriorWatch.Target, contentId: String?, snapshot: SimklSyncSnapshot) -> Bool {
+        guard let number = target.episode,
+              let entry = SimklPriorWatch.matchingEntry(target, in: snapshot.entries),
+              !entry.seasons.contains(where: { $0.episodes.contains { $0.watchedAt != nil } }),
+              let run = snapshot.rewatchRuns.first(where: { $0.matches(contentId) || $0.matches(target.media.canonicalContentId) })
+        else { return false }
+        if rewatchedCatalogueEpisodes(of: run.contentId, in: snapshot.rewatchSessions)
+            .contains(EpisodeNumber(season: target.season ?? 0, episode: number)) {
+            return true
+        }
+        if run.seasonNumber == 0 { return (target.season ?? 0) == 0 && number == run.episodeNumber + 1 }
+        guard let season = target.season else { return false }
+        // A season boundary is not a step the run can know without the episode list.
+        return season == run.seasonNumber && number == run.episodeNumber + 1
+    }
+
+    /// `RewatchPlayAction`: what the detail Play button does with an open run.
+    enum PlayAction: Equatable { case keep, advance, reject }
+
+    /// `playActionFor`, read from the latest finished mark. Newer than the run and on the run's next
+    /// step, the mark is the rewatch just made and the run advances; past that step, the run stops
+    /// deciding; inside the run, older, or a run with no date, the run stays.
+    static func playAction(
+        run: RewatchRunPosition,
+        expectedNext: (season: Int, episode: Int)?,
+        latestMark: (season: Int, episode: Int)?,
+        latestMarkedAt: Date
+    ) -> PlayAction {
+        guard let next = expectedNext else { return .reject }
+        guard let mark = latestMark else { return .keep }
+        guard run.markedAt.timeIntervalSince1970 > 0, latestMarkedAt > run.markedAt else { return .keep }
+        if (mark.season, mark.episode) > (next.season, next.episode) { return .reject }
+        return mark == next ? .advance : .keep
+    }
+
+    /// `nextEpisodeAfterRun`: the first offerable episode after a position, in season order.
+    static func episode<T>(after position: (season: Int, episode: Int), in episodes: [T], numbers: (T) -> (season: Int, episode: Int)?) -> T? {
+        episodes
+            .compactMap { video in numbers(video).map { (video, $0) } }
+            .sorted { $0.1 < $1.1 }
+            .first { $0.1 > position }?
+            .0
+    }
 }

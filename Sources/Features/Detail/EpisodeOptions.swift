@@ -23,7 +23,10 @@ struct EpisodeOptionsDialog: View {
     @Environment(AppSettings.self) private var settings
     @Environment(Router.self) private var router
     @Environment(AddonStore.self) private var addons
+    @Environment(SimklAccountStore.self) private var simklAccount
     @State private var tracking = TrackingWriteService()
+    /// The answer to a rewatch action, shown in place: the dialog stays until the viewer leaves it.
+    @State private var rewatchStatus: String?
 
     let request: EpisodeOptionsRequest
     let onPlay: (Video) -> Void
@@ -54,8 +57,24 @@ struct EpisodeOptionsDialog: View {
             hasPreviousEpisodes: reference.map { target in
                 episodes.contains { $0.season > 0 && $0.order < target.order }
             } ?? false,
-            canOpenComments: canOpenComments
+            canOpenComments: canOpenComments,
+            isRewatched: run.map { run in
+                SimklRewatchRuns.rewatchedCatalogueEpisodes(of: run.contentId, in: simklAccount.snapshot.rewatchSessions)
+                    .contains(.init(season: video.season ?? 0, episode: video.episode ?? 0))
+            } ?? false,
+            hasActiveRewatch: run != nil
         )
+    }
+
+    /// The open Simkl rewatch run of this series.
+    private var run: RewatchRunPosition? {
+        library.rewatchRuns.first { $0.matches(meta.id) || $0.matches(meta.imdbId) }
+    }
+
+    private var simklMedia: SimklSyncMedia {
+        var ids = meta.preview().trackingIds
+        if ids["imdb"] == nil, let imdb = commentsImdbId { ids["imdb"] = imdb }
+        return SimklSyncMedia(title: meta.name, year: meta.preview().year, ids: ids)
     }
 
     /// The same two conditions the title's own Comments button checks.
@@ -94,6 +113,12 @@ struct EpisodeOptionsDialog: View {
                     ForEach(EpisodeOptionsPolicy.actions(for: context)) { action in
                         row(action)
                     }
+                }
+                if let rewatchStatus {
+                    Text(rewatchStatus)
+                        .nuvioText(NuvioTextStyles.metadata)
+                        .foregroundStyle(colors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(NuvioTheme.spacing.xl)
@@ -167,6 +192,10 @@ struct EpisodeOptionsDialog: View {
             return L10n.text("episode_options.mark_previous_watched", fallback: "Mark this and everything before it watched")
         case .openComments:
             return L10n.text("episode_options.comments", fallback: "Comments")
+        case .markRewatched:
+            return L10n.text("episode_options.mark_rewatched", fallback: "Mark as rewatched")
+        case .unmarkRewatched:
+            return L10n.text("episode_options.mark_not_rewatched", fallback: "Mark as not rewatched")
         }
     }
 
@@ -202,8 +231,53 @@ struct EpisodeOptionsDialog: View {
             router.push(.comments(CommentsRequest(
                 imdbId: imdbId, contentType: meta.apiType, title: meta.name
             )))
+
+        case .markRewatched:
+            Task { await markRewatched() }
+            return
+
+        case .unmarkRewatched:
+            Task { await removeRewatch() }
+            return
         }
         onDismiss()
+    }
+
+    /// "Mark as rewatched": a rewatch asked for directly, pinned to the running session.
+    private func markRewatched() async {
+        guard let imdb = commentsImdbId else { return }
+        rewatchStatus = nil
+        await tracking.watched(
+            imdbId: imdb, trackingIds: meta.preview().trackingIds, title: meta.name, year: meta.preview().year,
+            type: .series, season: video.season, episode: video.episode, videoId: video.id,
+            simklAccount: simklAccount, explicitRewatch: true, settings: settings
+        )
+        // Upstream's messages: recorded, too soon (Simkl's 48 hours), or not recorded.
+        if let answer = tracking.lastRewatchAnswer, answer.recordedRewatch {
+            rewatchStatus = L10n.text("detail.episode_marked_rewatched", fallback: "Episode marked as rewatched")
+        } else if SimklRewatchStatus.fromWire(tracking.lastRewatchAnswer?.rewatchStatus) == .tooSoon {
+            rewatchStatus = L10n.text("detail.rewatch_too_soon", fallback: "Simkl did not record this rewatch: the episode was watched less than 48 hours ago.")
+        } else {
+            rewatchStatus = L10n.text("detail.rewatch_not_recorded", fallback: "Simkl did not record this rewatch.")
+        }
+    }
+
+    /// "Mark as not rewatched": the episode out of the session it was rewatched in, the canonical
+    /// watch left in place.
+    private func removeRewatch() async {
+        let tracking = settings.tracking
+        guard let episode = video.episode,
+              let session = SimklRewatchRuns.activeSessionId(
+                  for: simklMedia, season: video.season, episode: episode, in: simklAccount.snapshot.rewatchSessions
+              )
+        else { return }
+        let writer = SimklRewatchWriter(clientId: tracking.simklClientId, token: tracking.simklAccessToken)
+        let item = SimklRewatchWriter.item(media: simklMedia, season: video.season, episode: episode, videoId: video.id)
+        let removed = await writer.remove(SimklRewatchWriter.removalBody(item, rewatchId: session, isMovie: false))
+        rewatchStatus = removed
+            ? L10n.text("detail.episode_marked_not_rewatched", fallback: "Episode marked as not rewatched")
+            : L10n.text("detail.rewatch_not_recorded", fallback: "Simkl did not record this rewatch.")
+        if removed { await simklAccount.refresh(tracking: tracking, force: true) }
     }
 
     /// Writes the local records, then tells the tracking service once per episode.
@@ -251,6 +325,7 @@ struct EpisodeOptionsDialog: View {
                     videoId: target.videoId,
                     numbering: numbering,
                     removing: !watched,
+                    simklAccount: simklAccount,
                     settings: settings
                 )
             }

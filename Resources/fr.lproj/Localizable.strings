@@ -1496,3 +1496,10 @@
 "settings.integrations.simkl_rewatch_pro_description" = "Simkl n'enregistre les revisionnages que pour les comptes Pro ou VIP. Les sessions déjà présentes sur votre compte y restent si votre abonnement change.";
 "settings.integrations.simkl_rewatch_pro_scan" = "Passer à l'offre supérieure depuis un téléphone : %@";
 "settings.integrations.simkl_rewatch_pro_not_now" = "Plus tard";
+"accessibility.rewatched" = "Revu";
+"episode_options.mark_rewatched" = "Marquer comme revu";
+"episode_options.mark_not_rewatched" = "Marquer comme non revu";
+"detail.episode_marked_rewatched" = "Épisode marqué comme revu";
+"detail.episode_marked_not_rewatched" = "Épisode marqué comme non revu";
+"detail.rewatch_too_soon" = "Simkl n'a pas enregistré ce revisionnage : l'épisode a été vu il y a moins de 48 heures.";
+"detail.rewatch_not_recorded" = "Simkl n'a pas enregistré ce revisionnage.";

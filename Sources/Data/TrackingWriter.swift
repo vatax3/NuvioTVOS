@@ -50,6 +50,8 @@ final class TrackingWriteService {
     /// The outcome of the most recent write, for the UI to surface. Cleared when the viewer
     /// leaves the screen or starts another write.
     private(set) var lastResult: TrackingWrites.Result?
+    /// How Simkl booked the last mark that went as a rewatch, for the episode menu's message.
+    private(set) var lastRewatchAnswer: SimklRewatchWriter.HistoryAnswer?
 
     @ObservationIgnored private let log = Logger(subsystem: "com.nuvio.tvos", category: "TrackingWrite")
 
@@ -133,8 +135,13 @@ final class TrackingWriteService {
         /// numbering. Nil for a film or a whole show. See `EpisodeNumbering`.
         numbering: EpisodeNumbering.Source? = nil,
         removing: Bool = false,
+        /// The stored Simkl account, so a mark of something already watched travels as a rewatch.
+        simklAccount: SimklAccountStore? = nil,
+        /// "Mark as rewatched": a rewatch asked for directly.
+        explicitRewatch: Bool = false,
         settings: AppSettings
     ) async {
+        lastRewatchAnswer = nil
         guard let provider = TrackingWrites.remoteDestination(
             librarySource: settings.tracking.librarySourceMode,
             connected: settings.connectedTrackingProviders
@@ -180,6 +187,14 @@ final class TrackingWriteService {
                 )
                 guard outcome.didChangeAnything else { throw TrackingWriteError.notRecognised }
             case .simkl:
+                if !removing, let simklAccount, let answer = try await self.simklRewatchMark(
+                    account: simklAccount, explicit: explicitRewatch, imdbId: imdbId, trackingIds: trackingIds,
+                    title: title, year: year, type: type, season: season, episode: episode, videoId: videoId,
+                    settings: settings
+                ) {
+                    self.lastRewatchAnswer = answer
+                    return
+                }
                 try await SimklClient.shared.write(
                     list: nil,
                     removing: removing,
@@ -211,6 +226,39 @@ final class TrackingWriteService {
                 guard accepted else { throw TrackingWriteError.notRecognised }
             }
         }
+    }
+
+    /// Upstream's `SimklTrackingHistoryWriter` for a mark (1.2.0-beta.4): a mark of something the
+    /// account already watched is a repeat, which a plain add records as nothing, so it travels with
+    /// `allow_rewatch` and is pinned to the running session it continues. Nil when the mark is a
+    /// first watch, which takes the plain write.
+    private func simklRewatchMark(
+        account: SimklAccountStore, explicit: Bool, imdbId: String, trackingIds: [String: String],
+        title: String?, year: Int?, type: ContentType, season: Int?, episode: Int?, videoId: String?,
+        settings: AppSettings
+    ) async throws -> SimklRewatchWriter.HistoryAnswer? {
+        let tracking = settings.tracking
+        var ids = trackingIds
+        if ids["imdb"] == nil { ids["imdb"] = imdbId }
+        let media = SimklSyncMedia(title: title, year: year, ids: ids)
+        let target = SimklPriorWatch.Target(media: media, isMovie: type == .movie, season: season, episode: episode)
+        let snapshot = account.snapshot
+        let isRepeat = SimklPriorWatch.forMark(target, in: snapshot.entries).wasWatched
+            || SimklRewatchRuns.markContinuesRunning(target, contentId: imdbId, snapshot: snapshot)
+        guard SimklRewatchPolicy.shouldRecordOnMark(
+            mode: tracking.simklRewatchMode, accountType: tracking.simklAccountType,
+            isRepeatViewing: isRepeat, explicitRewatch: explicit
+        ) else { return nil }
+        let writer = SimklRewatchWriter(clientId: tracking.simklClientId, token: tracking.simklAccessToken)
+        let body = SimklRewatchWriter.markBody(
+            SimklRewatchWriter.item(media: media, season: season, episode: episode, videoId: videoId),
+            rewatchId: SimklRewatchRuns.activeSessionId(for: media, in: snapshot.rewatchSessions),
+            isMovie: type == .movie
+        )
+        guard let answer = await writer.mark(body) else { throw TrackingWriteError.notRecognised }
+        // The session is published some time after the write; the next reads bring it in.
+        Task { await account.refresh(tracking: tracking, force: true) }
+        return answer
     }
 
     private func perform(

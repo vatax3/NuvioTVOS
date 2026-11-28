@@ -79,7 +79,8 @@ final class EpisodeOptionsPolicyTests: XCTestCase {
     func testOnlyTheUndoingRowsAreMarkedDestructive() {
         XCTAssertEqual(
             Set(EpisodeOptionsPolicy.Action.allCases.filter(\.isDestructive)),
-            [.markUnwatched, .markSeasonUnwatched]
+            // Taking a rewatch back undoes a recorded viewing too (1.2.0-beta.4).
+            [.markUnwatched, .markSeasonUnwatched, .unmarkRewatched]
         )
     }
 

@@ -80,6 +80,38 @@ final class MetaDetailsViewModel {
             library.isWatched(videoId: video.id, threshold: threshold)
         }
 
+        // Upstream's run override (`RewatchRunEpisodeSelection`, 1.2.0-beta.4): with a Simkl rewatch
+        // run open, Play offers the run's next step rather than the canonical position, which Simkl
+        // never moves. The step's own resume point is kept, since the button resumes the episode.
+        if let run = library.rewatchRuns.first(where: { $0.matches(meta.id) || $0.matches(meta.imdbId) }) {
+            let numbers: (Video) -> (season: Int, episode: Int)? = { video in
+                guard let season = video.season, let episode = video.episode else { return nil }
+                return (season, episode)
+            }
+            let step = SimklRewatchRuns.episode(after: (run.seasonNumber, run.episodeNumber), in: watchable, numbers: numbers)
+            let latest = watchable
+                .compactMap { video in library.progress(forVideoId: video.id).map { (video, $0) } }
+                .filter { $0.1.isFinished(threshold: threshold) }
+                .max { $0.1.updatedAt < $1.1.updatedAt }
+            let action = SimklRewatchRuns.playAction(
+                run: run,
+                expectedNext: step.flatMap(numbers),
+                latestMark: latest.flatMap { numbers($0.0) },
+                latestMarkedAt: latest?.1.updatedAt ?? .distantPast
+            )
+            switch action {
+            case .keep:
+                if let step { return step }
+            case .advance:
+                if let mark = latest.flatMap({ numbers($0.0) }),
+                   let after = SimklRewatchRuns.episode(after: mark, in: watchable, numbers: numbers) {
+                    return after
+                }
+            case .reject:
+                break
+            }
+        }
+
         if fromFurthest {
             // Anchor on the last episode with any recorded progress — unless something is still
             // in progress and at least as recent, which outranks it. See `NextUpAnchor`.

@@ -627,9 +627,16 @@ struct EpisodesSection: View {
     @Environment(\.nuvioColors) private var colors
     @Environment(LibraryStore.self) private var library
     @Environment(AppSettings.self) private var settings
+    @Environment(SimklAccountStore.self) private var simklAccount
 
     let model: MetaDetailsViewModel
     let meta: Meta
+
+    /// The episodes the open Simkl rewatch run of this series has covered (`rewatchedCatalogueEpisodesOf`).
+    private var rewatchedEpisodes: Set<SimklRewatchRuns.EpisodeNumber> {
+        guard let run = library.rewatchRuns.first(where: { $0.matches(meta.id) || $0.matches(meta.imdbId) }) else { return [] }
+        return SimklRewatchRuns.rewatchedCatalogueEpisodes(of: run.contentId, in: simklAccount.snapshot.rewatchSessions)
+    }
     /// The episode to bring into view when the list appears, or nil to leave it at the start.
     let resumeEpisodeId: String?
     let onPlay: (Video) -> Void
@@ -656,6 +663,7 @@ struct EpisodesSection: View {
 
             ScrollViewReader { scroller in
                 ScrollView(.horizontal, showsIndicators: false) {
+                    let rewatched = rewatchedEpisodes
                     LazyHStack(spacing: NuvioTheme.components.row.itemSpacing) {
                         ForEach(model.episodes) { episode in
                             EpisodeCard(
@@ -665,6 +673,7 @@ struct EpisodesSection: View {
                                     videoId: episode.id,
                                     threshold: settings.watchedThreshold
                                 ),
+                                isRewatched: rewatched.contains(.init(season: episode.season ?? 0, episode: episode.episode ?? episode.number ?? 0)),
                                 progress: library.progress(forVideoId: episode.id)?.fraction ?? 0,
                                 blursUnwatched: settings.layout.blurUnwatchedEpisodes,
                                 showsRating: settings.layout.detailRatingsVisibility.showsEpisodeRating(

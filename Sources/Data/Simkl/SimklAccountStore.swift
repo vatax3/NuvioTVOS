@@ -56,9 +56,42 @@ final class SimklAccountStore {
         }
     }
 
-    /// The runs Continue Watching and Details follow: none while rewatches are off.
+    /// The runs Continue Watching and Details follow: none while rewatches are off. A run a mark just
+    /// advanced replaces the account's until the account catches up (`mergeOptimisticRewatchRuns`).
     func runs(mode: SimklRewatchMode) -> [RewatchRunPosition] {
-        mode == .off ? [] : snapshot.rewatchRuns
+        guard mode != .off else { return [] }
+        let now = Date()
+        let optimistic = optimisticRuns.filter { $0.value.until > now }.mapValues(\.run)
+        return Self.merge(account: snapshot.rewatchRuns, optimistic: optimistic)
+    }
+
+    /// Optimistic runs, each held for `optimisticHold` at most.
+    private(set) var optimisticRuns: [String: (run: RewatchRunPosition, until: Date)] = [:]
+    static let optimisticHold: TimeInterval = 30
+
+    /// A Continue Watching mark of the run's episode moves the run on at once, so the row offers the
+    /// following one before the account has published the write.
+    func advanceOptimistically(_ run: RewatchRunPosition, toSeason season: Int, episode: Int) {
+        var next = run
+        next.seasonNumber = season
+        next.episodeNumber = episode
+        next.markedAt = Date()
+        optimisticRuns[run.contentId] = (next, Date().addingTimeInterval(Self.optimisticHold))
+    }
+
+    /// `mergeOptimisticRewatchRuns`.
+    static func merge(account: [RewatchRunPosition], optimistic: [String: RewatchRunPosition]) -> [RewatchRunPosition] {
+        guard !optimistic.isEmpty else { return account }
+        let ids = Set(account.map(\.contentId))
+        return (account.map { optimistic[$0.contentId] ?? $0 } + optimistic.values.filter { !ids.contains($0.contentId) })
+            .sorted { $0.markedAt > $1.markedAt }
+    }
+
+    /// `accountCaughtUpWithOptimisticRun`: the account's run reached the marked episode or moved
+    /// past it, in season-then-episode order, or runs the series no more.
+    static func accountCaughtUp(_ account: [RewatchRunPosition], with optimistic: RewatchRunPosition) -> Bool {
+        guard let run = account.first(where: { $0.matches(optimistic.contentId) }) else { return true }
+        return (run.seasonNumber, run.episodeNumber) >= (optimistic.seasonNumber, optimistic.episodeNumber)
     }
 
     /// Syncs with the account when rewatches are on and the last sync is old enough.
@@ -95,6 +128,7 @@ final class SimklAccountStore {
 
     /// Takes a newer snapshot and saves it in both tiers.
     func adopt(_ next: SimklSyncSnapshot) {
+        optimisticRuns = optimisticRuns.filter { !Self.accountCaughtUp(next.rewatchRuns, with: $0.value.run) }
         guard next != snapshot else { return }
         snapshot = next
         guard let accountKey else { return }
@@ -123,6 +157,7 @@ final class SimklAccountStore {
     }
 
     private func forget() {
+        optimisticRuns = [:]
         snapshot = SimklSyncSnapshot()
         lastSync = nil
         mirrorFile.delete()

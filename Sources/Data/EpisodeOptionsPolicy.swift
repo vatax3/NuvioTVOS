@@ -15,6 +15,8 @@ enum EpisodeOptionsPolicy {
         case markSeasonWatched
         case markSeasonUnwatched
         case markPreviousWatched
+        case markRewatched
+        case unmarkRewatched
         case openComments
 
         var id: String { rawValue }
@@ -28,6 +30,8 @@ enum EpisodeOptionsPolicy {
             case .markSeasonWatched: return "eye.circle.fill"
             case .markSeasonUnwatched: return "eye.slash.circle"
             case .markPreviousWatched: return "text.line.first.and.arrowtriangle.forward"
+            case .markRewatched: return "arrow.clockwise"
+            case .unmarkRewatched: return "arrow.uturn.backward"
             case .openComments: return "bubble.left.and.bubble.right"
             }
         }
@@ -35,7 +39,7 @@ enum EpisodeOptionsPolicy {
         /// Undoing something the viewer built up. Marked so an irreversible row is not one
         /// indistinguishable line among seven.
         var isDestructive: Bool {
-            self == .markUnwatched || self == .markSeasonUnwatched
+            self == .markUnwatched || self == .markSeasonUnwatched || self == .unmarkRewatched
         }
     }
 
@@ -51,6 +55,10 @@ enum EpisodeOptionsPolicy {
         var hasPreviousEpisodes: Bool
         /// Trakt comments need a client id and the setting on, same as the title's own button.
         var canOpenComments: Bool = false
+        /// The open Simkl rewatch run of the series has covered this episode.
+        var isRewatched: Bool = false
+        /// The account runs a rewatch of the series (upstream's `hasActiveRewatch`).
+        var hasActiveRewatch: Bool = false
     }
 
     /// The rows, in the order they are drawn.
@@ -63,7 +71,14 @@ enum EpisodeOptionsPolicy {
         if context.hasProgress {
             actions.append(.startFromBeginning)
         }
-        actions.append(context.isWatched ? .markUnwatched : .markWatched)
+        // Upstream's rewatch rows (1.2.0-beta.4): only on a watched episode while a run is open, and
+        // a rewatched one offers taking the rewatch back instead of the watched mark.
+        if context.isRewatched {
+            actions.append(.unmarkRewatched)
+        } else {
+            actions.append(context.isWatched ? .markUnwatched : .markWatched)
+            if context.isWatched, context.hasActiveRewatch { actions.append(.markRewatched) }
+        }
         actions.append(context.isSeasonWatched ? .markSeasonUnwatched : .markSeasonWatched)
         if context.hasPreviousEpisodes {
             actions.append(.markPreviousWatched)

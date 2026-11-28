@@ -90,6 +90,10 @@ private struct ProfileScopedRoot: View {
             .id(settings.app.language)
             .task { L10n.use(settings.app.language) }
             .task(id: settings.watchedThreshold) { library.topShelfThreshold = settings.watchedThreshold }
+            // The runs Next Up follows: the account's, while rewatches are on.
+            .task(id: simklAccount.runs(mode: settings.tracking.simklRewatchMode)) {
+                library.rewatchRuns = simklAccount.runs(mode: settings.tracking.simklRewatchMode)
+            }
             .environment(settings)
             .environment(addons)
             .environment(library)

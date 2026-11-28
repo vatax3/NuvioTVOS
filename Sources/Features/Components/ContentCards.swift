@@ -361,7 +361,8 @@ struct ContinueWatchingCard: View {
                 router.posterOptions = .init(
                     preview: entry.preview,
                     isNextUpSuggestion: entry.isNextUp,
-                    continueWatchingEpisode: entry.markableEpisode
+                    continueWatchingEpisode: entry.markableEpisode,
+                    rewatchRun: entry.rewatchRun
                 )
             }
             .accessibilityIdentifier("card.continue.\(entry.preview.id)")
@@ -396,6 +397,8 @@ struct EpisodeCard: View {
     let video: Video
     var fallbackImage: String?
     var isWatched: Bool = false
+    /// Covered by the open Simkl rewatch run: upstream's `RewatchMarker`, beside the watched check.
+    var isRewatched: Bool = false
     var progress: Double = 0
     /// `blur_unwatched_episodes`: the still stays hidden until the card is focused.
     var blursUnwatched: Bool = false
@@ -439,13 +442,23 @@ struct EpisodeCard: View {
                     }
 
                     if isWatched {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: dp(13), weight: .bold))
-                            .foregroundStyle(colors.secondary == ThemeColors.white.secondary ? .black : .white)
-                            .frame(width: dp(21), height: dp(21))
-                            .background(colors.secondary, in: Circle())
-                            .padding(NuvioTheme.spacing.sm)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        HStack(spacing: NuvioTheme.spacing.xs) {
+                            if isRewatched {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: dp(12), weight: .bold))
+                                    .foregroundStyle(colors.secondary == ThemeColors.white.secondary ? .black : .white)
+                                    .frame(width: dp(21), height: dp(21))
+                                    .background(colors.secondary, in: Circle())
+                                    .accessibilityLabel(L10n.text("accessibility.rewatched", fallback: "Rewatched"))
+                            }
+                            Image(systemName: "checkmark")
+                                .font(.system(size: dp(13), weight: .bold))
+                                .foregroundStyle(colors.secondary == ThemeColors.white.secondary ? .black : .white)
+                                .frame(width: dp(21), height: dp(21))
+                                .background(colors.secondary, in: Circle())
+                        }
+                        .padding(NuvioTheme.spacing.sm)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     }
                 }
                 .frame(width: tokens.width, height: tokens.width / NuvioTheme.media.thumbnailAspectRatio)

@@ -73,6 +73,9 @@ struct ContinueWatchingEntry: Identifiable, Hashable {
     /// The offered episode's air date, for a projected Next Up row. It decides whether the card
     /// may be marked watched: an episode that has not aired cannot have been seen.
     var episodeReleased: Date?
+    /// The card follows an open Simkl rewatch run (`RewatchRunPosition`) rather than the series'
+    /// own watch position, so removing it closes the run.
+    var rewatchRun: RewatchRunPosition?
     var id: String { progress.videoId }
 
     /// A next-up episode that has not aired yet — what "Details for Upcoming Only" sends to the
@@ -401,36 +404,44 @@ final class LibraryStore {
             watchedBySeries[item.contentId, default: []].append((item, episode))
         }
 
-        var entries: [ContinueWatchingEntry] = []
-        for (contentId, watched) in watchedBySeries {
-            let key = "series|\(contentId)"
-            guard !represented.contains(key), let preview = previewCache[key] else { continue }
-            guard !NextUpDismissal.isDismissed(contentId: contentId, keys: options.dismissedKeys)
-            else { continue }
+        // Upstream's `applyRewatchRunPositions`: while a series' rewatch run is newer than its own
+        // watch position, the run decides — a run at S01E02 offers S01E03. Simkl never moves the
+        // canonical position, so without this the row keeps offering the episode after the old one.
+        // A run is matched by any id form of the series (the card may carry the IMDb id).
+        func run(for contentId: String) -> RewatchRunPosition? {
+            let imdb = previewCache["series|\(contentId)"]?.imdbId
+            return rewatchRuns
+                .filter { $0.matches(contentId) || $0.matches(imdb) }
+                .max { $0.markedAt < $1.markedAt }
+        }
 
+        var entries: [ContinueWatchingEntry] = []
+        func offer(
+            contentId: String, lastWatched: Date, anchor: (season: Int, episode: Int)?,
+            run: RewatchRunPosition?, contentType: String
+        ) {
+            let key = "series|\(contentId)"
+            guard !represented.contains(key), let preview = previewCache[key] else { return }
+            // A run wins over a dismissal of its series (`withoutLiveRewatchDismissals`): the
+            // dismissal was of the old card, and the account reports this run as running.
+            if run == nil, NextUpDismissal.isDismissed(contentId: contentId, keys: options.dismissedKeys) { return }
             // The rail's own cap applies to the activity that seeded the row, not to the
             // episode being offered — which has no timestamp of its own.
-            let lastWatched = watched.map(\.progress.updatedAt).max() ?? .distantPast
-            if let cutoff, lastWatched < cutoff { continue }
-
-            let anchor = NextUpProjection.anchor(
-                watched: watched.map { ($0.episode, $0.progress.updatedAt) },
-                fromFurthest: options.fromFurthestEpisode
-            )
+            if let cutoff, lastWatched < cutoff { return }
             guard let next = NextUpProjection.next(
                 in: seriesEpisodes[contentId] ?? [],
+                // Every episode of a rewatch is already watched, so a run steps past its own
+                // position regardless.
                 isWatched: { [weak self] videoId in
-                    self?.progress[videoId]?.isFinished(threshold: threshold) ?? false
+                    run == nil && (self?.progress[videoId]?.isFinished(threshold: threshold) ?? false)
                 },
                 after: anchor,
                 allowsUnaired: options.allowsUnaired
-            ) else { continue }
-
-            let seed = watched.first?.progress
+            ) else { return }
             entries.append(ContinueWatchingEntry(
                 progress: WatchProgress(
                     contentId: contentId,
-                    contentType: seed?.contentType ?? "series",
+                    contentType: contentType,
                     videoId: next.videoId,
                     season: next.season,
                     episode: next.episode,
@@ -445,8 +456,39 @@ final class LibraryStore {
                 episodeTitle: String(format: "S%02dE%02d", next.season, next.episode),
                 episodeThumbnail: next.thumbnail ?? episodeThumbnails[next.videoId],
                 isNextUp: true,
-                episodeReleased: next.released
+                episodeReleased: next.released,
+                rewatchRun: run
             ))
+        }
+
+        var seriesWithRuns = Set<String>()
+        for (contentId, watched) in watchedBySeries {
+            let lastWatched = watched.map(\.progress.updatedAt).max() ?? .distantPast
+            if let run = run(for: contentId), run.markedAt >= lastWatched {
+                seriesWithRuns.insert(run.contentId)
+                offer(contentId: contentId, lastWatched: run.markedAt, anchor: (run.seasonNumber, run.episodeNumber), run: run, contentType: watched.first?.progress.contentType ?? "series")
+                continue
+            }
+            if let run = run(for: contentId) { seriesWithRuns.insert(run.contentId) }
+            offer(
+                contentId: contentId,
+                lastWatched: lastWatched,
+                anchor: NextUpProjection.anchor(
+                    watched: watched.map { ($0.episode, $0.progress.updatedAt) },
+                    fromFurthest: options.fromFurthestEpisode
+                ),
+                run: nil,
+                contentType: watched.first?.progress.contentType ?? "series"
+            )
+        }
+        // A run can be the only reason its series belongs in the row: with Simkl owning the
+        // history there may be no finished episode here. Offered from the run, when this device
+        // has the series' episodes and card cached.
+        for run in rewatchRuns where !seriesWithRuns.contains(run.contentId) {
+            guard let contentId = seriesEpisodes.keys.first(where: { run.matches($0) || run.matches(previewCache["series|\($0)"]?.imdbId) })
+            else { continue }
+            seriesWithRuns.insert(run.contentId)
+            offer(contentId: contentId, lastWatched: run.markedAt, anchor: (run.seasonNumber, run.episodeNumber), run: run, contentType: "series")
         }
         return entries
     }
@@ -820,6 +862,10 @@ final class LibraryStore {
         previewFile.save(previewCache)
         refreshTopShelf()
     }
+
+    /// The Simkl rewatch runs Next Up follows, kept current by the profile root; empty while
+    /// rewatches are off. See `projectedNextUp`.
+    var rewatchRuns: [RewatchRunPosition] = []
 
     /// The watched threshold, kept current by the profile root: the shelf lists what Continue
     /// Watching lists.
