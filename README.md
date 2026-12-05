@@ -124,7 +124,8 @@ metadata) and the marquee-on-focus card titles.
   consumed by the app — poster metrics, card depth, blur options and catalog naming all drive
   rendering.
 - **Debrid** — Real-Debrid, Premiumize and TorBox: key validation, batch instant-availability, and
-  magnet → HTTP resolution with file selection. The stream filter engine parses resolution,
+  magnet → HTTP resolution with file selection. ClearKey-protected DASH and MP4 streams play on
+  the mpv engine when the addon supplies the keys. The stream filter engine parses resolution,
   quality, HDR/DV, audio format and channels, encode, language, release group, size and seeders,
   then applies the required/excluded/preferred matrix, per-bucket caps and ranked sorting.
 - **Tracking** — three accounts, any of which can be the source for your library and your watch
@@ -145,7 +146,12 @@ metadata) and the marquee-on-focus card titles.
   weight, colours, outline, rounded background, drop shadow and offset. ASS/SSA tracks keep the
   file's own styling unless resized, or given a style of their own with *Customize ASS/SSA*. The audio
   and subtitle picked for a title are remembered and restored on its next episode, under the
-  Android app's keys, so the choice follows the profile between the two apps.
+  Android app's keys, so the choice follows the profile between the two apps. Subtitles an addon
+  serves as a ZIP are unpacked, the playing episode's picked from a season pack.
+- **Episode calendar** — what airs for the series you follow, as a month or an agenda: from your
+  library, your Simkl shows and what you have been watching, refreshed from your addons and synced
+  with the Android app through the same account. Library series you have not started are offered
+  their premiere on Continue Watching.
 - **Plugins** — local JS scrapers in JavaScriptCore, matching the Android runtime's `getStreams`
   contract and injected globals, with a Swift HTML parser and CSS selector engine standing in for
   jsoup's `cheerio` shim.
