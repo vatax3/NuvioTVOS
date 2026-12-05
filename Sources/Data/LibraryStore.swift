@@ -357,10 +357,23 @@ final class LibraryStore {
             .filter { item in cutoff.map { item.updatedAt >= $0 } ?? true }
             .sorted { $0.updatedAt > $1.updatedAt }
 
+        // Finished episodes by series, so a resume overtaken by later finishes stops speaking for
+        // its series and Next Up can offer what comes after them. See `StaleResume`.
+        var completions: [String: [StaleResume.Completion]] = [:]
+        for item in progress.values where item.isFinished(threshold: threshold) {
+            guard let season = item.season, let episode = item.episode else { continue }
+            completions[item.contentId, default: []].append(
+                .init(season: season, episode: episode, completedAt: item.updatedAt)
+            )
+        }
+
         // One row per title — the most recent episode represents the whole series.
         var seenContent = Set<String>()
         var entries: [ContinueWatchingEntry] = []
         for item in unfinished {
+            if item.season != nil, !StaleResume.isActive(
+                item, completions: completions[item.contentId] ?? [], fromFurthest: nextUp.fromFurthestEpisode
+            ) { continue }
             let contentKey = "\(item.contentType)|\(item.contentId)"
             guard !seenContent.contains(contentKey) else { continue }
             seenContent.insert(contentKey)

@@ -262,18 +262,35 @@ final class AppSettings {
         )
     }
 
+    /// One stored track language with its placeholders resolved, or nil for none.
+    ///
+    /// `device` is this Apple TV's language. `none` and `forced` are values upstream stores (and
+    /// syncs) for "no subtitle language" and "forced tracks only"; neither names a language, so
+    /// neither may count as a preference — upstream's `isSubtitleLanguageChoice` (83d26625).
+    static func resolvedTrackLanguage(_ stored: String) -> String? {
+        let value = stored.trimmingCharacters(in: .whitespaces)
+        switch value.lowercased() {
+        case "", "none", "forced": return nil
+        case "device": return Locale.current.language.languageCode?.identifier
+        default: return MediaLanguage.normalise(value)
+        }
+    }
+
+    /// The preferred and secondary subtitle languages, resolved, for `SubtitleSelector.order`.
+    /// Passing the stored values made the default — `device` — match no track at all: the
+    /// ranking never applied, and "show only preferred languages" hid every track.
+    var subtitleOrderLanguages: (preferred: String, secondary: String) {
+        (
+            Self.resolvedTrackLanguage(player.subtitlePreferredLanguage) ?? "",
+            Self.resolvedTrackLanguage(player.subtitleSecondaryLanguage) ?? ""
+        )
+    }
+
     /// Track languages in preference order, with the placeholders resolved. mpv takes the list
     /// and picks the best match; an empty list leaves the choice to the file.
     private func trackLanguages(_ preferred: String, _ fallback: String) -> [String] {
         [preferred, fallback]
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .flatMap { value -> [String] in
-                switch value {
-                case "": return []
-                case "device": return [Locale.current.language.languageCode?.identifier].compactMap { $0 }
-                default: return [MediaLanguage.normalise(value)]
-                }
-            }
+            .compactMap(Self.resolvedTrackLanguage)
             .reduce(into: [String]()) { list, code in
                 if !list.contains(code) { list.append(code) }
             }

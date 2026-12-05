@@ -404,8 +404,10 @@ enum SubtitleSelector {
         }
 
         let hasPreference = !Self.code(preferred).isEmpty || !Self.code(secondary).isEmpty
+        // A track that names no language may well be in the preferred one, so the filter keeps
+        // it rather than guess (upstream 83d26625, `isUnknownLanguage`).
         let filtered = onlyPreferred && hasPreference
-            ? subtitles.filter { rank($0).language < 2 }
+            ? subtitles.filter { rank($0).language < 2 || Self.isUnknownLanguage($0.lang) }
             : subtitles
         // Enumerate so the sort stays stable: equal-rank tracks keep the addon's own order. The
         // exactness tier sits between the two, so a viewer who chose Brazilian Portuguese gets
@@ -503,6 +505,12 @@ enum SubtitleSelector {
         guard !wanted.isEmpty, !track.isEmpty else { return nil }
         if wanted == track { return .exact }
         return base(wanted) == base(track) ? .language : nil
+    }
+
+    /// Upstream's `UNKNOWN_LANGUAGE_CODES`: absent, `und`, `unk`, `unknown`.
+    nonisolated static func isUnknownLanguage(_ language: String?) -> Bool {
+        let value = language?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+        return ["", "und", "unk", "unknown"].contains(value)
     }
 
     /// One language code, canonical and lower-cased, or empty for an absent one.

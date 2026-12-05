@@ -297,6 +297,9 @@ enum StreamBadgeMatcher {
         var out: [String] = []
         let pieces: [String?] = [
             stream.behaviorHints?.filename,
+            // Some addons put resolution and source only here (`aiostreams|1080p|WEBRip`).
+            // Upstream's 1,024-character cap keeps an abusive group out of the regex engine (#4762).
+            stream.behaviorHints?.bingeGroup.flatMap { $0.count <= 1024 ? $0 : nil },
             stream.name,
             stream.title,
             stream.description,

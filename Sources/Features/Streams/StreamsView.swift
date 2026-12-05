@@ -1307,8 +1307,8 @@ struct StreamsView: View {
         guard settings.player.externalPlayerForwardSubtitles else { return nil }
         let ordered = SubtitleSelector.order(
             model.subtitles,
-            preferred: settings.player.subtitlePreferredLanguage,
-            secondary: settings.player.subtitleSecondaryLanguage,
+            preferred: settings.subtitleOrderLanguages.preferred,
+            secondary: settings.subtitleOrderLanguages.secondary,
             onlyPreferred: false
         )
         return ordered.first?.url.nilIfBlank

@@ -903,8 +903,8 @@ struct PlayerView: View {
     private func loadSubtitles() async {
         let ordered = SubtitleSelector.order(
             request.subtitles,
-            preferred: settings.player.subtitlePreferredLanguage,
-            secondary: settings.player.subtitleSecondaryLanguage,
+            preferred: settings.subtitleOrderLanguages.preferred,
+            secondary: settings.subtitleOrderLanguages.secondary,
             onlyPreferred: settings.player.subtitleShowOnlyPreferredLanguages
         )
         subtitles.available = ordered

@@ -187,3 +187,33 @@ enum NextUpAnchor {
         return resumable.updatedAt >= furthest.updatedAt ? resumable : furthest
     }
 }
+
+/// Whether a half-watched episode still speaks for its series on Continue Watching.
+///
+/// Port of upstream's `shouldTreatAsActiveInProgressForNextUpSuppression` (1.2.0-beta.5,
+/// c894e43c, 70f3522c, 199c12b9), describing a defect we shipped too. The rail lets one row
+/// represent a series, and an in-progress row always won, so a position abandoned in S01E05
+/// kept the series on E05 after the viewer had finished E06, E07 and E08 — and Next Up, which
+/// would have offered E09, never appeared.
+///
+/// A resume is stale once an episode was **finished after it**. With `fromFurthest` off, any
+/// later finish is enough; with it on, only one at or past the resume's own position, so going
+/// back to rewatch an early episode does not bury the one actually in progress further on.
+enum StaleResume {
+    struct Completion: Equatable {
+        var season: Int
+        var episode: Int
+        var completedAt: Date
+    }
+
+    static func isActive(
+        _ progress: WatchProgress,
+        completions: [Completion],
+        fromFurthest: Bool
+    ) -> Bool {
+        let newer = completions.filter { $0.completedAt > progress.updatedAt }
+        guard fromFurthest else { return newer.isEmpty }
+        guard let season = progress.season, let episode = progress.episode else { return true }
+        return !newer.contains { $0.season > season || ($0.season == season && $0.episode >= episode) }
+    }
+}

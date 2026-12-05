@@ -1,0 +1,140 @@
+import XCTest
+@testable import Nuvio
+
+/// The 1.2.0-beta.5 window: defects of ours found by reading why upstream changed, and the
+/// small ports. Upstream's own tests are cited where a case comes from one.
+@MainActor
+final class Upstream120Beta5Tests: XCTestCase {
+    // MARK: Stale resumes (ContinueWatchingNextUpReconciliationTest)
+
+    private let series = "tt9990105"
+    private let old = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private func row(_ episode: Int, fraction: Double, at date: Date, season: Int = 1) -> WatchProgress {
+        WatchProgress(
+            contentId: series, contentType: "series", videoId: "\(series):\(season):\(episode)",
+            season: season, episode: episode,
+            positionSeconds: 100 * fraction, durationSeconds: 100, updatedAt: date
+        )
+    }
+
+    private func store(_ rows: [WatchProgress]) -> LibraryStore {
+        let store = LibraryStore()
+        store.clearProgress(contentId: series)
+        store.cache(MetaPreview(id: series, type: .series, rawType: "series", name: "Stale"))
+        store.cacheEpisodes((1...10).map {
+            SeriesEpisodeRef(videoId: "\(series):1:\($0)", season: 1, episode: $0, released: Date(timeIntervalSince1970: 0))
+        }, forContentId: series)
+        // `clearProgress` queues the rows as deletions, which `adoptProgress` rightly refuses.
+        store.clearPendingProgressDeletions(rows.map(\.videoId))
+        store.adoptProgress(rows)
+        return store
+    }
+
+    override func tearDown() async throws {
+        LibraryStore().clearProgress(contentId: series)
+        try await super.tearDown()
+    }
+
+    private func entry(_ store: LibraryStore, furthest: Bool) -> ContinueWatchingEntry? {
+        store.continueWatching(threshold: 0.9, nextUp: NextUpOptions(fromFurthestEpisode: furthest))
+            .first { $0.preview.id == series }
+    }
+
+    /// E05 abandoned halfway, then E06–E08 finished: the series offers E09, not the old resume.
+    func testLaterFinishesRetireAnAbandonedResume() {
+        let rows = [row(5, fraction: 0.5, at: old)]
+            + (6...8).map { row($0, fraction: 1, at: old.addingTimeInterval(Double($0) * 3600)) }
+        for furthest in [false, true] {
+            let offered = entry(store(rows), furthest: furthest)
+            XCTAssertEqual(offered?.progress.episode, 9, "furthest=\(furthest)")
+        }
+    }
+
+    /// A resume newer than every finish still speaks for its series.
+    func testANewerResumeStays() {
+        let rows = [row(3, fraction: 1, at: old), row(4, fraction: 0.5, at: old.addingTimeInterval(3600))]
+        XCTAssertEqual(entry(store(rows), furthest: true)?.progress.episode, 4)
+        XCTAssertEqual(entry(store(rows), furthest: true)?.progress.positionSeconds, 50)
+    }
+
+    /// Furthest on: rewatching an earlier episode does not bury the resume further on.
+    func testFurthestKeepsAResumeAheadOfARewatch() {
+        let rows = [row(7, fraction: 0.5, at: old), row(2, fraction: 1, at: old.addingTimeInterval(3600))]
+        XCTAssertEqual(entry(store(rows), furthest: true)?.progress.episode, 7)
+        XCTAssertEqual(entry(store(rows), furthest: true)?.progress.positionSeconds, 50)
+    }
+
+    func testTheRuleByItself() {
+        let resume = row(5, fraction: 0.5, at: old)
+        let later = StaleResume.Completion(season: 1, episode: 2, completedAt: old.addingTimeInterval(1))
+        XCTAssertFalse(StaleResume.isActive(resume, completions: [later], fromFurthest: false))
+        XCTAssertTrue(StaleResume.isActive(resume, completions: [later], fromFurthest: true))
+        let ahead = StaleResume.Completion(season: 2, episode: 1, completedAt: old.addingTimeInterval(1))
+        XCTAssertFalse(StaleResume.isActive(resume, completions: [ahead], fromFurthest: true))
+        let earlier = StaleResume.Completion(season: 2, episode: 1, completedAt: old.addingTimeInterval(-1))
+        XCTAssertTrue(StaleResume.isActive(resume, completions: [earlier], fromFurthest: true))
+    }
+
+    // MARK: Show Chapters syncs (ProfileSettingsCredentialPolicyTest, PR #4834)
+
+    func testShowChaptersSyncsWhileDeviceSettingsStayLocal() {
+        XCTAssertFalse(SettingsBlob.isExcluded(.init(feature: "player_settings", key: "exo_chapters_enabled")))
+        XCTAssertTrue(SettingsBlob.isExcluded(.init(feature: "player_settings", key: "tunneling_enabled")))
+    }
+
+    // MARK: Badges from the binge group (StreamBadgeRulesTest, PR #4762)
+
+    private func stream(bingeGroup: String?, filename: String = "Video.mkv") -> Nuvio.Stream {
+        var stream = Nuvio.Stream(name: "Video.mkv", title: "Video.mkv", description: "Video.mkv", addonName: "Addon")
+        stream.behaviorHints = StreamBehaviorHints(filename: filename)
+        stream.behaviorHints?.bingeGroup = bingeGroup
+        return stream
+    }
+
+    private func badges(_ stream: Nuvio.Stream) -> [String] {
+        let filters = StreamBadgeMatcher.compile(StreamBadgeRules(imports: [
+            StreamBadgeImport(sourceUrl: "https://example.com/badges.json", filters: [
+                StreamBadgeFilter(name: "1080p", pattern: "\\b1080p\\b"),
+                StreamBadgeFilter(name: "WEBRip", pattern: "\\bWEBRip\\b")
+            ], isActive: true)
+        ]))
+        return StreamBadgeMatcher.badges(for: stream, attributes: nil, filters: filters).map(\.name)
+    }
+
+    func testBadgesMatchTheBingeGroup() {
+        XCTAssertEqual(badges(stream(bingeGroup: "aiostreams.viren070.com|1080p|WEBRip")), ["1080p", "WEBRip"])
+        XCTAssertEqual(badges(stream(bingeGroup: nil)), [])
+        XCTAssertEqual(badges(stream(bingeGroup: " ")), [])
+        XCTAssertEqual(badges(stream(bingeGroup: nil, filename: "Video.1080p.mkv")), ["1080p"])
+        XCTAssertEqual(
+            badges(stream(bingeGroup: "WEBRip".padding(toLength: 1025, withPad: " ", startingAt: 0), filename: "Video.1080p.mkv")),
+            ["1080p"]
+        )
+    }
+
+    // MARK: Show only preferred languages (SubtitleStylePreferredOnlyTest, 83d26625)
+
+    private func sub(_ id: String, _ lang: String) -> Subtitle {
+        Subtitle(id: id, url: "https://s/\(id).srt", lang: lang, addonName: nil)
+    }
+
+    func testPlaceholdersAreNotLanguages() {
+        XCTAssertNil(AppSettings.resolvedTrackLanguage("none"))
+        XCTAssertNil(AppSettings.resolvedTrackLanguage("forced"))
+        XCTAssertNil(AppSettings.resolvedTrackLanguage(" "))
+        XCTAssertEqual(AppSettings.resolvedTrackLanguage("fre"), MediaLanguage.normalise("fre"))
+        XCTAssertNotEqual(AppSettings.resolvedTrackLanguage("device"), "device")
+    }
+
+    func testTheFilterKeepsTracksOfUnknownLanguage() {
+        let tracks = [sub("a", "eng"), sub("b", "fre"), sub("c", ""), sub("d", "und")]
+        let kept = SubtitleSelector.order(tracks, preferred: "fr", secondary: "", onlyPreferred: true).map(\.id)
+        XCTAssertEqual(kept, ["b", "c", "d"])
+    }
+
+    func testNoLanguageMeansNoFilter() {
+        let tracks = [sub("a", "eng"), sub("b", "fre")]
+        XCTAssertEqual(SubtitleSelector.order(tracks, preferred: "", secondary: "", onlyPreferred: true).count, 2)
+    }
+}
