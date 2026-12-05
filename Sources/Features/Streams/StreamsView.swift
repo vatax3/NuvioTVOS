@@ -540,6 +540,10 @@ final class StreamsViewModel {
 
     /// Returns a directly playable URL, resolving through debrid when the source is a torrent.
     func playableURL(for stream: Stream, settings: AppSettings) async -> Result<String, Error> {
+        // `streamURL()` falls back to `externalUrl`, as upstream's `getStreamUrl` does; their
+        // callers route an external stream away before asking, and so must ours — this is the
+        // one place the player's source panel and the source fallback both come through.
+        if stream.isExternal { return .failure(DebridError.noPlayableFile) }
         if let direct = stream.streamURL() {
             return .success(direct)
         }
@@ -1221,6 +1225,12 @@ struct StreamsView: View {
             TrailerLauncher.open(youTubeId: youTubeId)
             return
         }
+        // A link into the app opens where it points; a web page has nowhere to go on tvOS.
+        if let link = stream.nuvioLink {
+            if let deepLink = DeepLink.parse(link) { router.open(deepLink) }
+            return
+        }
+        if stream.isWebOnly { return }
         // Before anything loads, so the video cannot start while the viewer decides.
         await askAboutRewatchIfNeeded()
         // An auto-selected stream whose debrid result cannot be resolved falls back to the next
@@ -1477,6 +1487,8 @@ private struct StreamRow: View {
 
     /// A torrent is actionable when debrid can resolve it, or when it already has an HTTP URL.
     private var isPlayable: Bool {
+        if stream.nuvioLink != nil { return true }
+        if stream.isWebOnly { return false }
         if stream.streamURL() != nil { return true }
         if stream.youTubeOnlyId != nil { return TrailerLauncher.isAvailable }
         return settings.debrid.canResolvePlayableLinks && stream.effectiveInfoHash != nil

@@ -22,6 +22,8 @@ final class PosterLabelsUITests: XCTestCase {
         app.launchArguments = [
             "-nuvioUITesting", "-startTab", "home", "-nuvioLibraryHarness",
             "-nuvioSetting", "layout.poster_labels_enabled=\(labels)",
+            // The Modern layout, the default, reads its own key since 1.2.0-beta.5.
+            "-nuvioSetting", "layout.modern_poster_labels_enabled=\(labels)",
             "-nuvioSetting", "layout.focused_poster_backdrop_expand_enabled=\(backdropExpand)"
         ]
         app.launch()

@@ -201,7 +201,7 @@ final class AppSettings {
             width: dp(CGFloat(layout.posterCardWidthDp)),
             height: dp(CGFloat(layout.posterCardHeightDp)),
             cornerRadius: dp(CGFloat(layout.posterCardCornerRadiusDp)),
-            showsLabels: layout.posterLabelsEnabled,
+            showsLabels: layout.labelsEnabledForSelectedLayout,
             preferLandscape: layout.modernLandscapePostersEnabled,
             backdropExpandEnabled: layout.focusedPosterBackdropExpandEnabled,
             backdropExpandDelay: layout.focusedPosterBackdropExpandDelaySeconds,

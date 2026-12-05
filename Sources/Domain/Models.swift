@@ -655,6 +655,19 @@ struct Stream: Codable, Hashable, Identifiable, Sendable {
         !isUsenet && externalUrl != nil && url == nil && !(externalUrl?.isMagnetLink ?? false)
     }
 
+    /// An external stream that is a link into Nuvio itself (`nuvio://…`): opened in the app
+    /// rather than played, and the one kind of external stream auto-play may pick (upstream
+    /// `StreamAutoPlaySelector.isPlayable`, 1.2.0-beta.5, 216ca300). Any other external stream is
+    /// a web page, which tvOS has no browser to open and the player must never be handed.
+    var nuvioLink: URL? {
+        guard isExternal, let raw = externalUrl?.trimmingCharacters(in: .whitespaces),
+              raw.lowercased().hasPrefix("nuvio://") else { return nil }
+        return URL(string: raw)
+    }
+
+    /// A web page rather than media: nothing on tvOS can open it.
+    var isWebOnly: Bool { isExternal && nuvioLink == nil }
+
     var displayName: String { name ?? title ?? description ?? "Unknown Stream" }
     var displayDescription: String? { description ?? title }
 

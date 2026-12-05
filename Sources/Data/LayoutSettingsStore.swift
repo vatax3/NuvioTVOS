@@ -120,6 +120,21 @@ final class LayoutSettingsStore: PreferenceStore {
         set { setBool("poster_labels_enabled", newValue) }
     }
 
+    /// `modern_poster_labels_enabled` (upstream 1.2.0-beta.5, 564e23b3). The Modern layout never
+    /// drew labels upstream; this is its opt-in, separate from the Classic and Grid setting.
+    var modernPosterLabelsEnabled: Bool {
+        get { bool("modern_poster_labels_enabled", default: false) }
+        set { setBool("modern_poster_labels_enabled", newValue) }
+    }
+
+    /// The label setting the selected layout reads.
+    var labelsEnabledForSelectedLayout: Bool {
+        get { selectedLayout == .modern ? modernPosterLabelsEnabled : posterLabelsEnabled }
+        set {
+            if selectedLayout == .modern { modernPosterLabelsEnabled = newValue } else { posterLabelsEnabled = newValue }
+        }
+    }
+
     var modernLandscapePostersEnabled: Bool {
         get { bool("modern_landscape_posters_enabled", default: false) }
         set { setBool("modern_landscape_posters_enabled", newValue) }

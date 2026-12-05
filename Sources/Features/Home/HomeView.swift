@@ -598,7 +598,8 @@ struct ModernHeroInfo: View {
             if let item {
                 titleBlock(item)
 
-                if !metaTokens(item).isEmpty {
+                let badges = HeroMetaBadges.texts(ageRating: item.ageRating, status: item.status)
+                if !metaTokens(item).isEmpty || !badges.isEmpty {
                     HStack(spacing: NuvioTheme.spacing.md) {
                         ForEach(Array(metaTokens(item).enumerated()), id: \.offset) { index, token in
                             if index > 0 {
@@ -609,6 +610,9 @@ struct ModernHeroInfo: View {
                             Text(token)
                                 .nuvioText(NuvioTextStyles.metadata)
                                 .foregroundStyle(colors.textSecondary)
+                        }
+                        if !badges.isEmpty {
+                            HeroMetaBadge(texts: badges, color: colors.textSecondary)
                         }
                     }
                 }
@@ -654,7 +658,6 @@ struct ModernHeroInfo: View {
             tokens.append(String(format: "★ %.1f", rating))
         }
         if let runtime = item.runtime?.nilIfBlank { tokens.append(runtime) }
-        if let age = item.ageRating?.nilIfBlank { tokens.append(age) }
         if !item.genres.isEmpty { tokens.append(item.genres.prefix(3).joined(separator: ", ")) }
         return tokens
     }
@@ -744,5 +747,56 @@ struct GridHomeContent: View {
         }
         .scrollClipDisabled()
         .background(colors.background)
+    }
+}
+
+/// Upstream's `HeroMetaBadges` (1.2.0-beta.5, d0925c79): the age rating and the release status
+/// as one outlined badge, split by a hairline when both are known, in the hero's meta row.
+enum HeroMetaBadges {
+    static func texts(ageRating: String?, status: String?) -> [String] {
+        [ageRating?.trimmingCharacters(in: .whitespaces).nilIfBlank, statusText(status)].compactMap { $0 }
+    }
+
+    /// TMDB and addon statuses, localised and upper-cased; an unknown one is shown as given.
+    static func statusText(_ status: String?) -> String? {
+        guard let raw = status?.trimmingCharacters(in: .whitespaces).nilIfBlank else { return nil }
+        let text: String = switch raw.lowercased() {
+        case "ended": L10n.text("hero.status.ended", fallback: raw)
+        case "continuing", "returning series": L10n.text("hero.status.continuing", fallback: raw)
+        case "current": L10n.text("hero.status.current", fallback: raw)
+        case "cancelled", "canceled": L10n.text("hero.status.cancelled", fallback: raw)
+        case "released": L10n.text("hero.status.released", fallback: raw)
+        case "planned": L10n.text("hero.status.planned", fallback: raw)
+        case "rumored": L10n.text("hero.status.rumored", fallback: raw)
+        case "in production": L10n.text("hero.status.in_production", fallback: raw)
+        case "post production": L10n.text("hero.status.post_production", fallback: raw)
+        default: raw
+        }
+        return text.uppercased()
+    }
+}
+
+struct HeroMetaBadge: View {
+    let texts: [String]
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: NuvioTheme.spacing.sm) {
+            ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
+                if index > 0 {
+                    Rectangle()
+                        .fill(color.opacity(0.55))
+                        .frame(width: 1, height: dp(16))
+                }
+                Text(text)
+                    .nuvioText(NuvioTextStyles.metadata)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(color)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, NuvioTheme.spacing.sm)
+        .padding(.vertical, NuvioTheme.spacing.xs)
+        .overlay(RoundedRectangle(cornerRadius: dp(6)).stroke(color.opacity(0.55), lineWidth: 1))
     }
 }

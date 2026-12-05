@@ -373,6 +373,7 @@
 "settings.layout.corner_radius" = "Corner radius";
 "settings.layout.show_labels" = "Show labels";
 "settings.layout.show_labels_subtitle" = "Title and year under each poster";
+"settings.layout.modern_labels_subtitle" = "Show the title and year under posters in Home rows.";
 "settings.layout.landscape_posters" = "Landscape posters in Modern view";
 "settings.layout.focused_poster" = "Focused poster";
 "settings.layout.focused_poster_footnote" = "Holding focus on a card widens it into its backdrop — a Nuvio signature.";
@@ -1525,3 +1526,14 @@
 "detail.episode_marked_not_rewatched" = "Episode marked as not rewatched";
 "detail.rewatch_too_soon" = "Simkl did not record this rewatch: the episode was watched less than 48 hours ago.";
 "detail.rewatch_not_recorded" = "Simkl did not record this rewatch.";
+
+/* Hero status badge (upstream HeroMetaBadges) */
+"hero.status.ended" = "Ended";
+"hero.status.continuing" = "Continuing";
+"hero.status.current" = "Current";
+"hero.status.cancelled" = "Cancelled";
+"hero.status.released" = "Released";
+"hero.status.planned" = "Planned";
+"hero.status.rumored" = "Rumored";
+"hero.status.in_production" = "In production";
+"hero.status.post_production" = "Post-production";

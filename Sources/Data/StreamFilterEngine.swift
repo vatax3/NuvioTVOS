@@ -491,6 +491,8 @@ enum StreamFilterEngine {
         static let all = AutoPlayScope()
 
         func admits(_ stream: Stream, cacheStates: [String: DebridCacheResult]) -> Bool {
+            // An external web page is never auto-played; a `nuvio://` link is.
+            if stream.isWebOnly { return false }
             // Plugins-only with plugins switched off would admit nothing; upstream falls back.
             let source = !pluginsEnabled && self.source == .enabledPluginsOnly
                 ? .installedAddonsOnly : self.source

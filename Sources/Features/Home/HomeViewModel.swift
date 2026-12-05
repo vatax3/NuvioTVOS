@@ -133,17 +133,23 @@ final class HomeViewModel {
         }
         isInitialLoading = true
 
-        // Load the first screenful eagerly, then the rest — the top rails must appear fast.
+        // Load the first screenful eagerly, then the rest — the top rails must appear fast. The
+        // hero's own catalogs go in the first wave wherever they sit, or the hero waits for a rail
+        // far down the page (upstream 1.2.0-beta.5, acfbd4a0).
         let visibleCount = min(4, rows.count)
+        let eager = rows.enumerated()
+            .filter { $0.offset < visibleCount || heroCatalogKeys.contains($0.element.id) }
+            .map(\.element)
+        let eagerIds = Set(eager.map(\.id))
         await withTaskGroup(of: Void.self) { group in
-            for row in rows.prefix(visibleCount) {
+            for row in eager {
                 group.addTask { @MainActor in await self.loadFirstPage(row) }
             }
         }
         isInitialLoading = false
 
         await withTaskGroup(of: Void.self) { group in
-            for row in rows.dropFirst(visibleCount) {
+            for row in rows where !eagerIds.contains(row.id) {
                 group.addTask { @MainActor in await self.loadFirstPage(row) }
             }
         }

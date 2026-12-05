@@ -160,4 +160,31 @@ final class Upstream120Beta5Tests: XCTestCase {
         XCTAssertEqual(EpisodeRemap.normalisedTitle("Episode 12"), "episode 12")
         XCTAssertEqual(EpisodeRemap.normalisedTitle("  --  "), "")
     }
+
+    // MARK: Crossing the episode row's edge (0c757253)
+
+    func testSeasonEdgeFollowsTabOrderAndStopsAtTheEnds() {
+        XCTAssertEqual(SeasonEdge.neighbour(of: 1, in: [1, 2, 3], forward: true), 2)
+        XCTAssertEqual(SeasonEdge.neighbour(of: 2, in: [1, 2, 3], forward: false), 1)
+        XCTAssertNil(SeasonEdge.neighbour(of: 3, in: [1, 2, 3], forward: true))
+        XCTAssertNil(SeasonEdge.neighbour(of: 1, in: [1, 2, 3], forward: false))
+        XCTAssertNil(SeasonEdge.neighbour(of: 9, in: [1, 2], forward: true))
+    }
+
+    // MARK: External links (StreamAutoPlaySelectorTest, 216ca300)
+
+    func testOnlyNuvioLinksAreExternalStreamsWorthOpening() {
+        var link = Nuvio.Stream(name: "Open", addonName: "Addon")
+        link.externalUrl = "nuvio://detail/series/tt0944947"
+        XCTAssertNotNil(link.nuvioLink)
+        XCTAssertFalse(link.isWebOnly)
+        var page = Nuvio.Stream(name: "Page", addonName: "Addon")
+        page.externalUrl = "https://example.com/watch"
+        XCTAssertNil(page.nuvioLink)
+        XCTAssertTrue(page.isWebOnly)
+        var direct = Nuvio.Stream(name: "File", addonName: "Addon")
+        direct.url = "https://cdn.example.com/a.mkv"
+        direct.externalUrl = "https://example.com/watch"
+        XCTAssertFalse(direct.isWebOnly, "a stream with its own URL is not external")
+    }
 }

@@ -663,7 +663,13 @@ struct LayoutSettingsContent: View {
                 SettingsStepperRow(title: L10n.text("settings.section.width", fallback: "Width"), value: $layout.posterCardWidthDp, range: 90...220, step: 2, format: { "\($0) dp" })
                 SettingsStepperRow(title: L10n.text("settings.section.height", fallback: "Height"), value: $layout.posterCardHeightDp, range: 120...330, step: 3, format: { "\($0) dp" })
                 SettingsStepperRow(title: L10n.text("settings.layout.corner_radius", fallback: "Corner radius"), value: $layout.posterCardCornerRadiusDp, range: 0...28, format: { "\($0) dp" })
-                SettingsToggle(title: L10n.text("settings.layout.show_labels", fallback: "Show labels"), subtitle: L10n.text("settings.layout.show_labels_subtitle", fallback: "Title and year under each poster"), isOn: $layout.posterLabelsEnabled)
+                SettingsToggle(
+                    title: L10n.text("settings.layout.show_labels", fallback: "Show labels"),
+                    subtitle: layout.selectedLayout == .modern
+                        ? L10n.text("settings.layout.modern_labels_subtitle", fallback: "Show the title and year under posters in Home rows.")
+                        : L10n.text("settings.layout.show_labels_subtitle", fallback: "Title and year under each poster"),
+                    isOn: $layout.labelsEnabledForSelectedLayout
+                )
                 SettingsToggle(title: L10n.text("settings.layout.landscape_posters", fallback: "Landscape posters in Modern view"), isOn: $layout.modernLandscapePostersEnabled)
                 SettingsToggle(
                     title: L10n.text("settings.layout.landscape_clearlogo", fallback: "Logos on landscape cards"),

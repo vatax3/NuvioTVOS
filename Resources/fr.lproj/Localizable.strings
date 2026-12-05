@@ -373,6 +373,7 @@
 "settings.layout.corner_radius" = "Rayon des coins";
 "settings.layout.show_labels" = "Afficher les libellés";
 "settings.layout.show_labels_subtitle" = "Titre et année sous chaque affiche";
+"settings.layout.modern_labels_subtitle" = "Afficher le titre et l’année sous les affiches des rangées de l’accueil.";
 "settings.layout.landscape_posters" = "Affiches paysage en vue Moderne";
 "settings.layout.focused_poster" = "Affiche sélectionnée";
 "settings.layout.focused_poster_footnote" = "Rester sur une carte l’élargit jusqu’à son image de fond — une signature Nuvio.";
@@ -1525,3 +1526,14 @@
 "detail.episode_marked_not_rewatched" = "Épisode marqué comme non revu";
 "detail.rewatch_too_soon" = "Simkl n'a pas enregistré ce revisionnage : l'épisode a été vu il y a moins de 48 heures.";
 "detail.rewatch_not_recorded" = "Simkl n'a pas enregistré ce revisionnage.";
+
+/* Hero status badge (upstream HeroMetaBadges) */
+"hero.status.ended" = "Terminée";
+"hero.status.continuing" = "En cours";
+"hero.status.current" = "Actuelle";
+"hero.status.cancelled" = "Annulée";
+"hero.status.released" = "Sortie";
+"hero.status.planned" = "Prévue";
+"hero.status.rumored" = "Rumeur";
+"hero.status.in_production" = "En production";
+"hero.status.post_production" = "Post-production";

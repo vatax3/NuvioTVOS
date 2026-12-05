@@ -435,6 +435,27 @@ struct MetaDetailsView: View {
             }
             .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: library.isInLibrary(meta.preview())))
 
+            if canToggleWatched(meta) {
+                let watched = library.isTitleWatched(meta.preview(), threshold: settings.watchedThreshold)
+                Button(action: {
+                    let marker = TitleWatchedMarker(
+                        library: library, addons: addons, settings: settings, tracking: trackingWrites
+                    )
+                    Task { await marker.toggle(meta.preview(), watched: !watched) }
+                }) {
+                    HStack(spacing: NuvioTheme.spacing.sm) {
+                        Image(systemName: watched ? "eye.fill" : "eye")
+                        Text(watched
+                             ? L10n.text("poster_options.mark_unwatched")
+                             : L10n.text("poster_options.mark_watched"))
+                    }
+                    .nuvioText(NuvioTextStyles.button)
+                    .padding(.horizontal, NuvioTheme.spacing.xl)
+                    .frame(height: NuvioTheme.components.buttonHeight)
+                }
+                .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: watched))
+            }
+
             if settings.tracking.showMetaComments,
                !settings.tracking.traktClientId.isEmpty,
                let imdbId = meta.imdbId?.nilIfBlank ?? (meta.id.hasPrefix("tt") ? meta.id : nil) {
@@ -497,6 +518,14 @@ struct MetaDetailsView: View {
         library.toggleLibrary(preview)
         let added = library.isInLibrary(preview)
         Task { await trackingWrites.library(preview, added: added, settings: settings) }
+    }
+
+    /// Upstream's hero watched toggle: a film or any one-item video, and since 1.2.0-beta.5
+    /// (#4835) a series with aired main-season episodes, which it marks or clears all at once.
+    private func canToggleWatched(_ meta: Meta) -> Bool {
+        let preview = meta.preview()
+        if preview.isWatchedAsOneItem { return true }
+        return meta.type == .series && meta.videos.contains { ($0.season ?? 0) > 0 && $0.episode != nil }
     }
 
     /// Says why *Play* is greyed out. A disabled button with no explanation reads as a bug in
@@ -621,6 +650,20 @@ struct MetaDetailsView: View {
 
 // MARK: - Episodes (port of EpisodesSection)
 
+/// Upstream 1.2.0-beta.5 (0c757253, #4927): Right on a season's last episode opens the next
+/// season on its first, Left on the first opens the previous season on its last, in tab order;
+/// nothing past either end.
+enum SeasonEdge {
+    static func neighbour(of season: Int, in seasons: [Int], forward: Bool) -> Int? {
+        guard let index = seasons.firstIndex(of: season) else { return nil }
+        let next = index + (forward ? 1 : -1)
+        return seasons.indices.contains(next) ? seasons[next] : nil
+    }
+
+    /// A held key repeats; only a press this long after the last crossing crosses again.
+    static let repeatGuard: TimeInterval = 0.6
+}
+
 struct EpisodesSection: View {
     /// The row's card focus, which `railFocusMemory` steers when D-pad travel enters it.
     @FocusState private var focusedKey: String?
@@ -639,8 +682,31 @@ struct EpisodesSection: View {
     }
     /// The episode to bring into view when the list appears, or nil to leave it at the start.
     let resumeEpisodeId: String?
+    /// When the row last crossed into another season, so a held key crosses only one.
+    @State private var lastSeasonCrossing = Date.distantPast
     let onPlay: (Video) -> Void
     let onLongPress: (Video) -> Void
+
+    private func crossSeasonEdge(_ direction: MoveCommandDirection, from episode: Video) {
+        let episodes = model.episodes
+        let forward: Bool
+        switch direction {
+        case .right where episode.id == episodes.last?.id: forward = true
+        case .left where episode.id == episodes.first?.id: forward = false
+        default: return
+        }
+        guard Date().timeIntervalSince(lastSeasonCrossing) > SeasonEdge.repeatGuard,
+              let season = SeasonEdge.neighbour(of: model.selectedSeason, in: model.seasons, forward: forward)
+        else { return }
+        lastSeasonCrossing = Date()
+        model.selectedSeason = season
+        let target = forward ? model.episodes.first?.id : model.episodes.last?.id
+        // After the row has rebuilt for the new season, so the focus memory does not take it back.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(80))
+            focusedKey = target
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NuvioTheme.spacing.lg) {
@@ -698,6 +764,7 @@ struct EpisodesSection: View {
                                 focusBinding: $focusedKey
                             )
                             .id(episode.id)
+                            .onMoveCommand { direction in crossSeasonEdge(direction, from: episode) }
                         }
                     }
                     .padding(.horizontal, NuvioTheme.components.row.horizontalPadding)
