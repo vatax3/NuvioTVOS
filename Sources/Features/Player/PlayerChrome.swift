@@ -450,8 +450,26 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
         // The viewer's default picture shape is applied where the engine is started, before the
         // file is loaded, so the first frame already has it. Addon subtitles stay here instead:
         // they attach to the file being played, so they have nothing to attach to any earlier.
-        for subtitle in request.subtitles.prefix(8) {
-            engine.addSubtitle(url: subtitle.url, title: subtitle.displayTitle)
+        // Each URL goes through `SubtitleArchiveResolver` first: an addon that serves a ZIP gets
+        // its subtitle extracted (the playing episode's, from a season pack), since neither
+        // engine reads archives. Kept in the addon's order, which is the order mpv lists them.
+        let episode = request.episode.map { SubtitleArchive.Episode(season: request.season, episode: $0) }
+        let subtitles = Array(request.subtitles.prefix(8))
+        Task { @MainActor in
+            var loadable: [(url: String, title: String)] = []
+            await withTaskGroup(of: (Int, String?).self) { group in
+                for (index, subtitle) in subtitles.enumerated() {
+                    group.addTask { (index, await SubtitleArchiveResolver.shared.loadableURL(for: subtitle, episode: episode)) }
+                }
+                var byIndex: [Int: String] = [:]
+                for await (index, url) in group { if let url { byIndex[index] = url } }
+                loadable = subtitles.indices.compactMap { index in
+                    byIndex[index].map { ($0, subtitles[index].displayTitle) }
+                }
+            }
+            for subtitle in loadable {
+                engine.addSubtitle(url: subtitle.url, title: subtitle.title)
+            }
         }
         let memory = settings.trackPreference.memory(forContentId: request.contentId)
         pendingAudio = memory?.audio

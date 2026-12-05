@@ -187,4 +187,56 @@ final class Upstream120Beta5Tests: XCTestCase {
         direct.externalUrl = "https://example.com/watch"
         XCTAssertFalse(direct.isWebOnly, "a stream with its own URL is not external")
     }
+
+    // MARK: Subtitles served as ZIP (AutoSyncSubtitleHttpTest, d10939d8, e3df2ce0)
+
+    /// A ZIP of stored entries, built by hand: local headers, central directory, end record.
+    private func zip(_ files: [(String, String)]) -> Data {
+        func le16(_ v: Int) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF)] }
+        func le32(_ v: Int) -> [UInt8] { le16(v & 0xFFFF) + le16(v >> 16 & 0xFFFF) }
+        var body: [UInt8] = [], central: [UInt8] = []
+        for (name, text) in files {
+            let n = Array(name.utf8), d = Array(text.utf8), offset = body.count
+            body += le32(0x04034B50) + le16(20) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0)
+                + le32(d.count) + le32(d.count) + le16(n.count) + le16(0) + n + d
+            central += le32(0x02014B50) + le16(20) + le16(20) + le16(0) + le16(0) + le16(0) + le16(0)
+                + le32(0) + le32(d.count) + le32(d.count) + le16(n.count) + le16(0) + le16(0)
+                + le16(0) + le16(0) + le32(0) + le32(offset) + n
+        }
+        let end = le32(0x06054B50) + le16(0) + le16(0) + le16(files.count) + le16(files.count)
+            + le32(central.count) + le32(body.count) + le16(0)
+        return Data(body + central + end)
+    }
+
+    func testOneSubtitleInAZipIsThatSubtitle() throws {
+        let archive = zip([("readme.txt", "x"), ("Movie.srt", "1\n00:00:01,000 --> 00:00:02,000\nHi\n")])
+        XCTAssertTrue(SubtitleArchive.isZip(archive))
+        let file = try SubtitleArchive.extract(archive, episode: nil)
+        XCTAssertEqual(file.name, "Movie.srt")
+    }
+
+    func testASeasonPackGivesThePlayingEpisodeOrNothing() throws {
+        let archive = zip([
+            ("Show.S01E01.srt", "one"), ("Show.S01E02.srt", "two two"), ("__MACOSX/._Show.S01E02.srt", "junk")
+        ])
+        XCTAssertEqual(try SubtitleArchive.extract(archive, episode: .init(season: 1, episode: 1)).name, "Show.S01E01.srt")
+        XCTAssertThrowsError(try SubtitleArchive.extract(archive, episode: .init(season: 1, episode: 5))) {
+            XCTAssertEqual($0 as? SubtitleArchive.Failure, .noSubtitle)
+        }
+        XCTAssertEqual(try SubtitleArchive.extract(archive, episode: nil).name, "Show.S01E02.srt", "largest without an episode")
+    }
+
+    func testEpisodeTags() {
+        XCTAssertEqual(SubtitleArchive.EpisodeTag.parse("x.S02E03E04.srt"), .init(season: 2, episodes: [3, 4]))
+        XCTAssertEqual(SubtitleArchive.EpisodeTag.parse("x.2x07.srt"), .init(season: 2, episodes: [7]))
+        XCTAssertEqual(SubtitleArchive.EpisodeTag.parse("x - E12.srt"), .init(season: nil, episodes: [12]))
+        XCTAssertNil(SubtitleArchive.EpisodeTag.parse("Movie.2024.1080p.srt"))
+    }
+
+    /// Made by Python's `zipfile` with DEFLATE, which is what real archives use.
+    func testADeflatedEntryInflates() throws {
+        let archive = try XCTUnwrap(Data(base64Encoded: "UEsDBBQAAAgIADhvhV1tLAHJLQAAAFIAAAAWAAAAUG9rw6ltb24uUzAxRTAxLmZyLnNydDPkMjCwAiFDHQMDAwVdXTsFqIARSIDLKT8vK7+0SOHwAoWS/NJiHYUkAgJcAFBLAQIUAxQAAAgIADhvhV1tLAHJLQAAAFIAAAAWAAAAAAAAAAAAAACAAQAAAABQb2vDqW1vbi5TMDFFMDEuZnIuc3J0UEsFBgAAAAABAAEARAAAAGEAAAAAAA=="))
+        let file = try SubtitleArchive.extract(archive, episode: .init(season: 1, episode: 1))
+        XCTAssertTrue(String(decoding: file.data, as: UTF8.self).contains("Bonjour à tous"))
+    }
 }

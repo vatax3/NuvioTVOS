@@ -304,7 +304,9 @@ actor SubtitleLoader {
             throw URLError(.badServerResponse)
         }
 
-        let text = Self.decodeSubtitleText(data)
+        // An addon may serve a ZIP under a subtitle URL (upstream d10939d8).
+        let body = SubtitleArchive.isZip(data) ? try SubtitleArchive.extract(data, episode: nil).data : data
+        let text = Self.decodeSubtitleText(body)
         let cues = SubtitleParser.parse(text)
         cache[subtitle.url] = cues
         return cues
