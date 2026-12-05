@@ -572,8 +572,11 @@ private final class PluginBridge {
             }
             if let body = options["body"] as? String { request.httpBody = body.data(using: .utf8) }
         }
+        // Upstream's default for a provider's `fetch` has always been a browser string: the sites
+        // providers scrape commonly refuse anything else, so `NuvioTV/1.0` failed where theirs
+        // worked. 1.2.0-beta.5 (ee4196cf) appends the app token sites can identify Nuvio by.
         if request.value(forHTTPHeaderField: "User-Agent") == nil {
-            request.setValue("NuvioTV/1.0", forHTTPHeaderField: "User-Agent")
+            request.setValue(PluginUserAgent.runtime, forHTTPHeaderField: "User-Agent")
         }
 
         let semaphore = DispatchSemaphore(value: 0)
@@ -823,5 +826,20 @@ private final class PluginBridge {
             index = next
         }
         return data
+    }
+}
+
+/// The User-Agents plugin traffic identifies with (upstream ee4196cf).
+enum PluginUserAgent {
+    static var version: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)?.nilIfBlank ?? "dev"
+    }
+
+    /// Repository manifests and provider downloads.
+    static var repository: String { "Nuvio/\(version) NuvioTV/1.0" }
+
+    /// A provider's own requests, when it sets none.
+    static var runtime: String {
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Nuvio/\(version)"
     }
 }

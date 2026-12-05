@@ -309,8 +309,26 @@ struct ContinueWatchingCard: View {
             : (artworkPreview.poster ?? artworkPreview.backdropUrl)
     }
 
-    /// Only blur what the viewer has not begun — a resumed episode is not a spoiler.
-    private var shouldBlur: Bool { blursNextUp && entry.isNextUp }
+    /// Only blur what the viewer has not begun — a resumed episode is not a spoiler — and only
+    /// when the card shows that episode's still. Upstream's `continueWatchingShouldBlur`: the
+    /// series' own backdrop or poster spoils nothing, including when an addon hands it over as
+    /// the still of an episode that has none yet (1.2.0-beta.5, d3e3349b).
+    private var shouldBlur: Bool {
+        Self.blursArtwork(
+            enabled: blursNextUp, isNextUp: entry.isNextUp, shown: artworkURL,
+            thumbnail: entry.episodeThumbnail,
+            seriesArtwork: [artworkPreview.backdropUrl, artworkPreview.poster, entry.preview.backdropUrl, entry.preview.poster]
+        )
+    }
+
+    static func blursArtwork(
+        enabled: Bool, isNextUp: Bool, shown: String?, thumbnail: String?, seriesArtwork: [String?]
+    ) -> Bool {
+        guard enabled, isNextUp,
+              let thumbnail = thumbnail?.trimmingCharacters(in: .whitespaces).nilIfBlank,
+              shown?.trimmingCharacters(in: .whitespaces) == thumbnail else { return false }
+        return !seriesArtwork.contains { $0?.trimmingCharacters(in: .whitespaces) == thumbnail }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

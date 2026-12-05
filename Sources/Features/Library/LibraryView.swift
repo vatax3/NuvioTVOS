@@ -191,6 +191,8 @@ struct CatalogSeeAllView: View {
     @State private var items: [MetaPreview] = []
     @State private var isLoading = false
     @State private var reachedEnd = false
+    /// The addon's offset for the next page, duplicates included (upstream 7fae6331).
+    @State private var nextSkip = 0
     @State private var error: String?
 
     private var columns: [GridItem] { metrics.gridColumns() }
@@ -266,6 +268,7 @@ struct CatalogSeeAllView: View {
             items = try await StremioClient.shared.fetchCatalog(
                 addon: addon, type: request.type, catalogId: request.catalogId, extraArgs: extras
             )
+            nextSkip = items.count
         } catch {
             self.error = error.localizedDescription
         }
@@ -281,8 +284,9 @@ struct CatalogSeeAllView: View {
             if let search = request.search { extras.append(("search", search)) }
             let page = try await StremioClient.shared.fetchCatalog(
                 addon: addon, type: request.type, catalogId: request.catalogId,
-                skip: items.count, extraArgs: extras
+                skip: nextSkip, extraArgs: extras
             )
+            nextSkip += page.count
             let existing = Set(items.map(\.rowKey))
             let additions = page.filter { !existing.contains($0.rowKey) }
             if additions.isEmpty { reachedEnd = true } else { items.append(contentsOf: additions) }

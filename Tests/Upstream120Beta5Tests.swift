@@ -137,4 +137,27 @@ final class Upstream120Beta5Tests: XCTestCase {
         let tracks = [sub("a", "eng"), sub("b", "fre")]
         XCTAssertEqual(SubtitleSelector.order(tracks, preferred: "", secondary: "", onlyPreferred: true).count, 2)
     }
+
+    // MARK: Continue Watching blur (ContinueWatchingImageModelTest, d3e3349b)
+
+    func testOnlyAnEpisodeStillIsBlurred() {
+        let still = "https://img/still.jpg", backdrop = "https://img/backdrop.jpg"
+        XCTAssertTrue(ContinueWatchingCard.blursArtwork(enabled: true, isNextUp: true, shown: still, thumbnail: still, seriesArtwork: [backdrop]))
+        XCTAssertFalse(ContinueWatchingCard.blursArtwork(enabled: true, isNextUp: true, shown: backdrop, thumbnail: nil, seriesArtwork: [backdrop]),
+                       "the series backdrop, shown for want of a still, spoils nothing")
+        XCTAssertFalse(ContinueWatchingCard.blursArtwork(enabled: true, isNextUp: true, shown: backdrop, thumbnail: backdrop, seriesArtwork: [backdrop]),
+                       "series artwork handed over as the still")
+        XCTAssertFalse(ContinueWatchingCard.blursArtwork(enabled: true, isNextUp: false, shown: still, thumbnail: still, seriesArtwork: []))
+        XCTAssertFalse(ContinueWatchingCard.blursArtwork(enabled: false, isNextUp: true, shown: still, thumbnail: still, seriesArtwork: []))
+    }
+
+    // MARK: Unicode-aware episode titles (TextNormalizationTest, d13c91b1)
+
+    func testTitlesKeepEveryScript() {
+        XCTAssertEqual(EpisodeRemap.normalisedTitle("Pokémon: The Movie!"), "pokemon the movie")
+        XCTAssertEqual(EpisodeRemap.normalisedTitle("שָׁלוֹם עולם"), "שלום עולם")
+        XCTAssertEqual(EpisodeRemap.normalisedTitle("Пилот"), "пилот")
+        XCTAssertEqual(EpisodeRemap.normalisedTitle("Episode 12"), "episode 12")
+        XCTAssertEqual(EpisodeRemap.normalisedTitle("  --  "), "")
+    }
 }

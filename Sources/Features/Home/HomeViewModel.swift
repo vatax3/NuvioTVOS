@@ -15,6 +15,9 @@ final class CatalogRowState: Identifiable {
     var isLoadingMore = false
     var reachedEnd = false
     var error: String?
+    /// The addon's offset for the next page: every item it has returned, duplicates included —
+    /// upstream's catalog cursor (1.2.0-beta.5, 7fae6331). See `DiscoverViewModel.nextSkip`.
+    var nextSkip = 0
 
     /// Catalog naming preferences, so a renamed rail keeps its name across reloads.
     var presentation: CatalogPresentation = .default
@@ -166,6 +169,7 @@ final class HomeViewModel {
                 extraArgs: extras
             )
             row.setItems(dedupe(items))
+            row.nextSkip = items.count
             row.reachedEnd = items.count < (row.descriptor.pageSize ?? pageSize)
             row.error = nil
         } catch {
@@ -185,8 +189,9 @@ final class HomeViewModel {
                 type: row.descriptor.apiType,
                 catalogId: row.descriptor.id,
                 // Paging is against what the addon returned, not what survived the filter.
-                skip: row.rawItems.count
+                skip: row.nextSkip
             )
+            row.nextSkip += items.count
             guard !items.isEmpty else {
                 row.reachedEnd = true
                 return

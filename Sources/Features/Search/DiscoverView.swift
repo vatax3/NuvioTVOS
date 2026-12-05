@@ -17,6 +17,10 @@ final class DiscoverViewModel {
     private(set) var isLoading = false
     private(set) var isLoadingMore = false
     private(set) var reachedEnd = false
+    /// Where the next page starts: the requested skip plus what that page returned, duplicates
+    /// included. Counting the unique items kept undercounted the addon's own offset whenever a
+    /// page overlapped the last, so the overlap was fetched again (upstream 7fae6331).
+    private var nextSkip = 0
     private(set) var error: String?
     private(set) var selection: (addon: Addon, catalog: CatalogDescriptor)?
 
@@ -80,6 +84,7 @@ final class DiscoverViewModel {
                 )
                 guard !Task.isCancelled else { return }
                 rawItems = result
+                nextSkip = result.count
                 items = presentation.filter(result)
                 error = result.isEmpty ? "This catalog returned no items." : nil
             } catch {
@@ -95,6 +100,7 @@ final class DiscoverViewModel {
         guard !isLoading, !isLoadingMore, !reachedEnd, let selection else { return }
         let selectionKey = "\(selection.addon.baseUrl)#\(selection.catalog.descriptorKey)#\(selectedGenre ?? "")"
         isLoadingMore = true
+        let requestedSkip = nextSkip
         pageTask = Task {
             defer {
                 if !Task.isCancelled { isLoadingMore = false }
@@ -109,7 +115,7 @@ final class DiscoverViewModel {
                     addon: selection.addon,
                     type: selection.catalog.apiType,
                     catalogId: selection.catalog.id,
-                    skip: rawItems.count,
+                    skip: requestedSkip,
                     extraArgs: extras
                 )
                 let currentKey = self.selection.map {
@@ -118,6 +124,7 @@ final class DiscoverViewModel {
                 guard !Task.isCancelled, currentKey == selectionKey else { return }
                 let existing = Set(rawItems.map(\.rowKey))
                 let additions = page.filter { !existing.contains($0.rowKey) }
+                nextSkip = requestedSkip + page.count
                 if additions.isEmpty {
                     reachedEnd = true
                 } else {

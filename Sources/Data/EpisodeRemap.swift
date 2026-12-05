@@ -74,13 +74,20 @@ enum EpisodeRemap {
 
     // MARK: Titles
 
+    /// Upstream's `normalizeForMatching` (1.2.0-beta.5, d13c91b1): marks removed (accents, Hebrew
+    /// niqqud, Arabic harakat), lower-cased, and every run that is not a letter or digit **in any
+    /// script** collapsed to one space. The `a-z0-9` filter it replaces reduced every Hebrew,
+    /// Cyrillic or Japanese title to an empty string — no title evidence at all — and cut
+    /// "Pokémon" into "pok mon".
     static func normalisedTitle(_ title: String?) -> String {
         guard let title else { return "" }
+        let marks = CharacterSet.nonBaseCharacters
+        let kept = CharacterSet.letters.union(.decimalDigits).subtracting(marks)
         var out = ""
         var pendingSpace = false
-        for scalar in title.lowercased().unicodeScalars {
-            let isAlnum = (scalar >= "a" && scalar <= "z") || (scalar >= "0" && scalar <= "9")
-            if isAlnum {
+        for scalar in title.decomposedStringWithCanonicalMapping.lowercased().unicodeScalars {
+            if marks.contains(scalar) { continue }
+            if kept.contains(scalar) {
                 if pendingSpace, !out.isEmpty { out.append(" ") }
                 pendingSpace = false
                 out.unicodeScalars.append(scalar)

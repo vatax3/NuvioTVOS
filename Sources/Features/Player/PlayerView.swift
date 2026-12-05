@@ -106,6 +106,7 @@ struct PlayerView: View {
     @State private var revealControlsRequest = 0
     @State private var parentalWarnings: [ParentalWarning] = []
     @State private var showsParentalGuide = false
+    @State private var hasShownParentalGuide = false
     @State private var parentalGuideTask: Task<Void, Never>?
     @State private var consecutiveAutoAdvances = 0
     @State private var showsStillWatchingPrompt = false
@@ -1231,8 +1232,12 @@ struct PlayerView: View {
         showParentalGuideIfReady()
     }
 
+    /// Upstream's `tryShowParentalGuide` (1.2.0-beta.5, 5cd847de): once, and only after playback
+    /// has started — not while the cover is still up because the warnings arrived first, and not
+    /// again when a source fallback starts another engine session.
     private func showParentalGuideIfReady() {
-        guard !isLoading, !showsParentalGuide, !parentalWarnings.isEmpty else { return }
+        guard hasStartedPlayback, !isLoading, !hasShownParentalGuide, !parentalWarnings.isEmpty else { return }
+        hasShownParentalGuide = true
         showsParentalGuide = true
         parentalGuideTask?.cancel()
         parentalGuideTask = Task { @MainActor in

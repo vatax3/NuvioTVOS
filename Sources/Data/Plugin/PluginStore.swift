@@ -216,7 +216,7 @@ final class PluginStore {
     private func fetchManifest(_ url: String) async -> PluginManifest? {
         guard let url = URL(string: url) else { return nil }
         var request = URLRequest(url: url)
-        request.setValue("NuvioTV/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue(PluginUserAgent.repository, forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 20
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
@@ -283,7 +283,7 @@ final class PluginStore {
     private func fetchCode(_ url: String) async -> String? {
         guard let url = URL(string: url) else { return nil }
         var request = URLRequest(url: url)
-        request.setValue("NuvioTV/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue(PluginUserAgent.repository, forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 30
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
