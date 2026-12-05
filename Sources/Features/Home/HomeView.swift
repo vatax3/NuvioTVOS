@@ -8,6 +8,9 @@ struct HomeView: View {
     @Environment(Router.self) private var router
     @Environment(RemoteProgressService.self) private var remoteProgress
     @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(CalendarStore.self) private var calendar
+    @Environment(NuvioAccountStore.self) private var account
+    @Environment(ProfileStore.self) private var profiles
 
     @State private var model = HomeViewModel()
 
@@ -53,6 +56,20 @@ struct HomeView: View {
                 settings: settings,
                 library: library
             )
+        }
+        // Library premieres (`observeLibraryPremiereRefresh`): five seconds after Home settles,
+        // the never-started library series whose schedule is due are looked up.
+        .task {
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            calendar.activate(CalendarSources.scope(account: account, profiles: profiles))
+            let due = calendar.premiereRefreshIds(CalendarSources.premiereCandidates(library: library, simkl: simklAccount))
+            calendar.refresh({ [library, simklAccount, calendar, addons, account, profiles] in
+                CalendarSources.context(
+                    library: library, simkl: simklAccount, calendar: calendar,
+                    addons: addons, account: account, profiles: profiles
+                )
+            }, only: due)
         }
         // Artwork for rows that arrived without any — account sync, MDBList. Keyed on what is
         // missing, so a pull that brings new titles fetches theirs and nothing runs otherwise.
@@ -125,6 +142,8 @@ struct HomeView: View {
 /// The rail stack shared by all three home layouts.
 struct HomeRailList: View {
     @Environment(LibraryStore.self) private var library
+    @Environment(CalendarStore.self) private var calendar
+    @Environment(SimklAccountStore.self) private var simkl
     @Environment(CollectionStore.self) private var collections
     @Environment(AddonStore.self) private var addons
     @Environment(AppSettings.self) private var settings
@@ -153,7 +172,10 @@ struct HomeRailList: View {
                 threshold: settings.watchedThreshold,
                 sort: mode,
                 withinDays: settings.tracking.continueWatchingDaysCap,
-                nextUp: settings.nextUpOptions
+                nextUp: settings.nextUpOptions,
+                premieres: CalendarSources.premiereEntries(
+                    calendar: calendar, library: library, simkl: simkl, settings: settings
+                )
             ),
             mode: mode
         )

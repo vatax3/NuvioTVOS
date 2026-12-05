@@ -1537,3 +1537,15 @@
 "hero.status.rumored" = "Rumeur";
 "hero.status.in_production" = "En production";
 "hero.status.post_production" = "Post-production";
+
+/* Episode calendar (upstream 1.2.0-beta.5) */
+"navigation.calendar" = "Calendrier";
+"calendar.month" = "Mois";
+"calendar.agenda" = "Agenda";
+"calendar.today" = "Aujourd’hui";
+"calendar.loading" = "Recherche des séries que vous suivez…";
+"calendar.empty" = "Rien n’est diffusé pour les séries que vous suivez. Ajoutez des séries à votre bibliothèque ou commencez-en une pour voir ses épisodes ici.";
+"calendar.premiere" = "Première";
+"calendar.new_season" = "Nouvelle saison";
+"calendar.aired" = "Diffusé";
+"calendar.airs" = "Diffusion";

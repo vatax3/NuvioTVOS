@@ -81,6 +81,7 @@ private struct ProfileScopedRoot: View {
     @State private var episodeShuffle = EpisodeShuffleStore()
     @State private var party = PartyStore()
     @State private var simklAccount = SimklAccountStore()
+    @State private var calendar = CalendarStore()
     @State private var rewatchConsent = SimklRewatchConsent()
 
     var body: some View {
@@ -104,6 +105,7 @@ private struct ProfileScopedRoot: View {
             .environment(router)
             .environment(remoteProgress)
             .environment(simklAccount)
+            .environment(calendar)
             .environment(rewatchConsent)
             .environment(\.nuvioColors, settings.app.colors)
             .environment(\.nuvioFont, settings.app.font)

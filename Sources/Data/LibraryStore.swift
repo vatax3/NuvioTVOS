@@ -349,7 +349,8 @@ final class LibraryStore {
         threshold: Double,
         sort: ContinueWatchingSortMode = .default,
         withinDays: Int = 0,
-        nextUp: NextUpOptions = NextUpOptions()
+        nextUp: NextUpOptions = NextUpOptions(),
+        premieres: [ContinueWatchingEntry] = []
     ) -> [ContinueWatchingEntry] {
         let cutoff = Self.cutoffDate(withinDays: withinDays)
         let unfinished = progress.values
@@ -395,6 +396,10 @@ final class LibraryStore {
         entries += projectedNextUp(
             threshold: threshold, cutoff: cutoff, excluding: seenContent, options: nextUp
         )
+        // Upstream's `applyLibraryPremieres`: a library series' premiere joins only when the
+        // series is not already on the rail.
+        let shown = Set(entries.map(\.progress.contentId))
+        entries += premieres.filter { nextUp.isEnabled && !shown.contains($0.progress.contentId) }
         // `seenContent` only dedupes ids that are literally equal. Two addons keying the same
         // show differently get past it, and the rail shows one series twice, each row offering a
         // different next episode. See `SeriesIdentity`.

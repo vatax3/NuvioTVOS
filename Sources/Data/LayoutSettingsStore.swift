@@ -120,6 +120,12 @@ final class LayoutSettingsStore: PreferenceStore {
         set { setBool("poster_labels_enabled", newValue) }
     }
 
+    /// `calendar_view_mode` (upstream 1.2.0-beta.5): Month or Agenda, stored by name.
+    var calendarViewMode: CalendarViewMode {
+        get { CalendarViewMode(rawValue: string("calendar_view_mode", default: CalendarViewMode.month.rawValue)) ?? .month }
+        set { setString("calendar_view_mode", newValue.rawValue) }
+    }
+
     /// `modern_poster_labels_enabled` (upstream 1.2.0-beta.5, 564e23b3). The Modern layout never
     /// drew labels upstream; this is its opt-in, separate from the Classic and Grid setting.
     var modernPosterLabelsEnabled: Bool {

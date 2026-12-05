@@ -18,7 +18,7 @@ enum DeepLink: Equatable {
         let value = { (name: String) in query.first(where: { $0.name == name })?.value?.nilIfBlank }
 
         switch host {
-        case "home", "discover", "search", "library", "settings":
+        case "home", "discover", "search", "library", "calendar", "settings":
             return host.flatMap(RootTab.init(rawValue:)).map(DeepLink.tab)
 
         case "detail":

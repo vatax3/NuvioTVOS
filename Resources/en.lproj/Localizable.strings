@@ -1537,3 +1537,15 @@
 "hero.status.rumored" = "Rumored";
 "hero.status.in_production" = "In production";
 "hero.status.post_production" = "Post-production";
+
+/* Episode calendar (upstream 1.2.0-beta.5) */
+"navigation.calendar" = "Calendar";
+"calendar.month" = "Month";
+"calendar.agenda" = "Agenda";
+"calendar.today" = "Today";
+"calendar.loading" = "Looking up the series you follow…";
+"calendar.empty" = "Nothing is airing for the series you follow. Add series to your library or start watching one to see its episodes here.";
+"calendar.premiere" = "Premiere";
+"calendar.new_season" = "New season";
+"calendar.aired" = "Aired";
+"calendar.airs" = "Airs";

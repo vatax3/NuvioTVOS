@@ -4,7 +4,7 @@ import Observation
 // MARK: - Root destinations (port of the drawer routes in MainActivity)
 
 enum RootTab: String, CaseIterable, Identifiable, Hashable {
-    case home, discover, search, library, settings
+    case home, discover, search, library, calendar, settings
     var id: String { rawValue }
 
     var title: String {
@@ -13,6 +13,7 @@ enum RootTab: String, CaseIterable, Identifiable, Hashable {
         case .discover: return L10n.text("navigation.discover")
         case .search: return L10n.text("navigation.search")
         case .library: return L10n.text("navigation.library")
+        case .calendar: return L10n.text("navigation.calendar")
         case .settings: return L10n.text("navigation.settings")
         }
     }
@@ -23,6 +24,7 @@ enum RootTab: String, CaseIterable, Identifiable, Hashable {
         case .discover: return "square.grid.2x2.fill"
         case .search: return "magnifyingglass"
         case .library: return "bookmark.fill"
+        case .calendar: return "calendar"
         case .settings: return "gearshape.fill"
         }
     }

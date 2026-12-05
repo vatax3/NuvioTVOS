@@ -192,6 +192,7 @@ struct RootView: View {
         case .discover: DiscoverView()
         case .search: SearchView()
         case .library: LibraryView()
+        case .calendar: CalendarView()
         case .settings: SettingsView()
         }
     }

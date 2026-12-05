@@ -8,6 +8,7 @@ struct AdvancedSettingsContent: View {
     @Environment(\.nuvioColors) private var colors
     @Environment(AppSettings.self) private var settings
     @Environment(LibraryStore.self) private var library
+    @Environment(CalendarStore.self) private var calendar
 
     @State private var cacheCleared = false
     @State private var speedTest = NetworkSpeedTester()
@@ -72,6 +73,8 @@ struct AdvancedSettingsContent: View {
                     systemImage: "trash",
                     action: {
                         library.clearContinueWatchingCache()
+                        // Upstream checks every calendar schedule again with it (bfaeb77e).
+                        calendar.expireAll()
                         cacheCleared = true
                     }
                 )
