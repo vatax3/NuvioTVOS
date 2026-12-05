@@ -246,7 +246,7 @@ final class MetaDetailsViewModel {
             if merged.genres.isEmpty { merged.genres = result.genres }
         }
         if settings.tmdb.useDetails, merged.runtime == nil, let minutes = result.runtimeMinutes {
-            merged.runtime = "\(minutes) min"
+            merged.runtime = RuntimeFormat.minutes(minutes)
         }
         if settings.tmdb.useCredits, !result.cast.isEmpty {
             // TMDB cast carries photos, which addon cast lists almost never do.
@@ -361,7 +361,7 @@ final class MetaDetailsViewModel {
             if merged.thumbnail?.nilIfBlank == nil { merged.thumbnail = detail.still }
             if merged.released?.nilIfBlank == nil { merged.released = detail.airDate }
             if merged.runtime?.nilIfBlank == nil, let minutes = detail.runtimeMinutes {
-                merged.runtime = "\(minutes) min"
+                merged.runtime = RuntimeFormat.minutes(minutes)
             }
             if merged.tmdbRating == nil { merged.tmdbRating = detail.rating }
             return merged
@@ -469,5 +469,22 @@ final class MetaDetailsViewModel {
             extraArgs: [("genre", genre)]
         )
         moreLikeThis = (items ?? []).filter { $0.id != meta.id }
+    }
+}
+
+/// Upstream's `formatRuntimeMinutes` (1.2.0-beta.5, aeddda7f): a runtime in the viewer's language
+/// and its own unit abbreviations — "1h 20m", "1 h 20 min" — rather than a hard-coded Latin "min".
+/// Nil for zero or less, so the label is dropped rather than read "0m".
+enum RuntimeFormat {
+    static func minutes(_ total: Int, locale: Locale = .current) -> String? {
+        guard total > 0 else { return nil }
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .abbreviated
+        formatter.allowedUnits = [.hour, .minute]
+        formatter.zeroFormattingBehavior = .dropAll
+        var calendar = Calendar.current
+        calendar.locale = locale
+        formatter.calendar = calendar
+        return formatter.string(from: TimeInterval(total * 60))
     }
 }

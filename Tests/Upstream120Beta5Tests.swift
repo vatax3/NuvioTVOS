@@ -239,4 +239,13 @@ final class Upstream120Beta5Tests: XCTestCase {
         let file = try SubtitleArchive.extract(archive, episode: .init(season: 1, episode: 1))
         XCTAssertTrue(String(decoding: file.data, as: UTF8.self).contains("Bonjour à tous"))
     }
+
+    // MARK: Runtime units (aeddda7f)
+
+    func testRuntimeIsFormattedInTheViewersLanguage() {
+        XCTAssertNil(RuntimeFormat.minutes(0))
+        XCTAssertEqual(RuntimeFormat.minutes(80, locale: Locale(identifier: "en_US")), "1h 20m")
+        XCTAssertEqual(RuntimeFormat.minutes(45, locale: Locale(identifier: "en_US")), "45m")
+        XCTAssertNotEqual(RuntimeFormat.minutes(80, locale: Locale(identifier: "fr_FR")), "1h 20m")
+    }
 }
