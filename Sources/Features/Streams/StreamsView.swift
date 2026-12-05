@@ -993,7 +993,8 @@ struct StreamsView: View {
                 sourceAddonName: shared.addonName,
                 sourceAddonLogo: shared.addonLogo,
                 sourceDescription: shared.description,
-                sourceBingeGroup: shared.bingeGroup
+                sourceBingeGroup: shared.bingeGroup,
+                clearKeys: shared.clearKeys
             )
         )
     }
@@ -1279,6 +1280,13 @@ struct StreamsView: View {
         }
         let installed = ExternalPlayerLauncher.installed
 
+        // An encrypted stream only plays where it can be decrypted: mpv, inside Nuvio. Upstream
+        // keeps ClearKey streams off external players the same way.
+        if playback.clearKeys?.nilIfBlank != nil {
+            router.play(playback)
+            return
+        }
+
         // Where the stream opens: internally, in a chosen external app, or ask each time.
         switch settings.player.playerPreference {
         case .internalPlayer:
@@ -1334,7 +1342,8 @@ struct StreamsView: View {
             behaviorHints: StreamBehaviorHints(
                 bingeGroup: link.bingeGroup,
                 proxyHeaders: link.headers.isEmpty ? nil : ProxyHeaders(request: link.headers),
-                filename: link.filename
+                filename: link.filename,
+                clearKeys: link.clearKeys
             ),
             addonName: link.addonName ?? "",
             addonLogo: link.addonLogo
@@ -1374,7 +1383,8 @@ struct StreamsView: View {
             sourceDescription: stream.displayDescription,
             sourceHints: stream.sources ?? [],
             sourceStableKey: stream.stableKey,
-            sourceBingeGroup: stream.behaviorHints?.bingeGroup
+            sourceBingeGroup: stream.behaviorHints?.bingeGroup,
+            clearKeys: stream.behaviorHints?.clearKeys
         )
     }
 }

@@ -147,6 +147,8 @@ struct PlaybackRequest: Hashable, Identifiable {
     /// episode". Carried into playback so auto-advance can pick the matching source next time
     /// instead of starting the choice over.
     var sourceBingeGroup: String? = nil
+    /// ClearKey DRM pairs from `behaviorHints.clearKeys` (see `ClearKeys`). Never logged.
+    var clearKeys: String? = nil
 
     /// Set when the source screen started this playback itself — auto-play's pick, the release
     /// continued from the previous episode, or a reused last link. Only such a source falls back

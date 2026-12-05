@@ -16,6 +16,8 @@ struct LastStreamLink: Codable, Equatable, Sendable {
     var addonLogo: String?
     var description: String?
     var bingeGroup: String?
+    /// The stream's ClearKey pairs, so a reused link still decrypts. Optional for old records.
+    var clearKeys: String? = nil
     /// The row it was chosen from, so the Sources panel marks the same row as current.
     var sourceStableKey: String?
     var cachedAt: Date

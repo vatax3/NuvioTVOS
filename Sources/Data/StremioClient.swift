@@ -376,6 +376,9 @@ struct StreamBehaviorHintsDTO: Decodable {
     var videoHash: String?
     var videoSize: FlexibleInt64?
     var filename: String?
+    /// ClearKey pairs: an object, an array or a string (upstream 1.2.0-beta.5, 89520996).
+    /// Decoded as any JSON, so an odd shape costs only the keys, never the stream.
+    var clearKeys: AnyJSONValue?
 }
 
 struct StreamDTO: Decodable {
@@ -899,7 +902,8 @@ enum StremioMapper {
                 },
                 videoHash: $0.videoHash,
                 videoSize: $0.videoSize?.value,
-                filename: $0.filename
+                filename: $0.filename,
+                clearKeys: ClearKeys.normalise($0.clearKeys)
             )
         }
         let searchText = [dto.name, dto.title, dto.description, hints?.filename]

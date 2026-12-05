@@ -42,6 +42,9 @@ enum PlayerEngineRouting {
         /// A Blu-ray or DVD image. Only AetherEngine opens one over HTTP — it reads the disc's
         /// playlists and titles — so it goes there even when the viewer's default is another.
         var isDiscImage: Bool = false
+        /// ClearKey DRM keys came with the stream. Only mpv can decrypt (FFmpeg's CENC options);
+        /// AetherEngine has no way to be given them, and AVFoundation would need FairPlay.
+        var hasClearKeys: Bool = false
     }
 
     /// `.iso` in the path or the addon's filename, as `MPVEngineSupport.requiresMPV` reads them.
@@ -78,6 +81,10 @@ enum PlayerEngineRouting {
         if context.isDiscImage, candidates.contains(.aether) {
             return .aether
         }
+        // So has an encrypted stream.
+        if context.hasClearKeys, candidates.contains(.mpv) {
+            return .mpv
+        }
 
         // Their setting, when it can take this source.
         if candidates.contains(context.setting),
@@ -108,6 +115,9 @@ enum PlayerEngineRouting {
         // The viewer pressed the engine button themselves. Switching back without a word would
         // read as the button doing nothing, so the failure is named instead.
         guard context.sessionOverride == nil else { return nil }
+        // No other engine can decrypt it: the failure is the answer (upstream skips engine
+        // failover for ClearKey streams the same way).
+        guard !context.hasClearKeys else { return nil }
 
         var refused = context.refused
         refused.insert(current)

@@ -294,6 +294,7 @@ final class MPVMetalViewController: UIViewController {
         engine.start(
             url: request.streamURL,
             headers: request.headers,
+            clearKeys: request.clearKeys,
             startAt: resumeAt,
             verboseLogging: verboseLogging,
             hardwareDecoding: hardwareDecoding,

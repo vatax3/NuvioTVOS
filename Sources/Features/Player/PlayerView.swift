@@ -143,7 +143,8 @@ struct PlayerView: View {
             isPlayableByAVFoundation: !MPVEngineSupport.requiresMPV(
                 url: request.streamURL, filename: request.filename ?? request.streamName
             ),
-            isDiscImage: PlayerEngineRouting.isDiscImage(url: request.streamURL, filename: request.filename)
+            isDiscImage: PlayerEngineRouting.isDiscImage(url: request.streamURL, filename: request.filename),
+            hasClearKeys: request.clearKeys?.nilIfBlank != nil
         )
     }
 
@@ -816,7 +817,8 @@ struct PlayerView: View {
                 sessionOverride: nil,
                 refused: engineContext.refused,
                 availability: engineContext.availability,
-                isPlayableByAVFoundation: engineContext.isPlayableByAVFoundation
+                isPlayableByAVFoundation: engineContext.isPlayableByAVFoundation,
+                hasClearKeys: engineContext.hasClearKeys
             ),
             invitesAnotherEngine: true,
             automaticSwitchEnabled: true
@@ -1384,7 +1386,8 @@ struct PlayerView: View {
                 sourceAddonName: stream.addonName,
                 sourceAddonLogo: stream.addonLogo,
                 sourceDescription: stream.description,
-                sourceBingeGroup: stream.bingeGroup
+                sourceBingeGroup: stream.bingeGroup,
+                clearKeys: stream.clearKeys
             )
         )
     }
@@ -1424,7 +1427,8 @@ struct PlayerView: View {
             name: request.streamName,
             addonName: request.sourceAddonName ?? "",
             addonLogo: request.sourceAddonLogo,
-            filename: request.filename
+            filename: request.filename,
+            clearKeys: request.clearKeys
         )
     }
 
@@ -2235,6 +2239,7 @@ struct PlayerView: View {
                 addonLogo: request.sourceAddonLogo,
                 description: request.sourceDescription,
                 bingeGroup: request.sourceBingeGroup,
+                clearKeys: request.clearKeys,
                 sourceStableKey: request.sourceStableKey,
                 cachedAt: Date()
             ),

@@ -97,6 +97,9 @@ struct PartyStream: Codable, Equatable, Sendable {
     var videoSize: Int64?
     var bingeGroup: String?
     var streamType: String?
+    /// The host's ClearKey pairs, so guests can play the same stream (upstream 3a40ffb1,
+    /// `clear_keys`). Absent, not null, when there are none — as their encoder writes it.
+    var clearKeys: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case mediaKey = "media_key"
@@ -110,6 +113,7 @@ struct PartyStream: Codable, Equatable, Sendable {
         case videoSize = "video_size"
         case bingeGroup = "binge_group"
         case streamType = "stream_type"
+        case clearKeys = "clear_keys"
     }
 
     /// A URL worth sharing: reachable from another device. A loopback address is the host's own
@@ -131,7 +135,8 @@ struct PartyStream: Codable, Equatable, Sendable {
                 bingeGroup: bingeGroup,
                 proxyHeaders: ProxyHeaders(request: headers, response: responseHeaders),
                 videoSize: videoSize,
-                filename: filename
+                filename: filename,
+                clearKeys: clearKeys
             ),
             addonName: addonName, addonLogo: addonLogo, sources: nil, quality: nil
         )

@@ -571,6 +571,9 @@ struct StreamBehaviorHints: Codable, Hashable, Sendable {
     var videoHash: String?
     var videoSize: Int64?
     var filename: String?
+    /// ClearKey DRM pairs as `kid:key,kid:key`, lower-case hex; see `ClearKeys`. A secret: never
+    /// logged.
+    var clearKeys: String? = nil
 }
 
 struct StreamBadge: Codable, Hashable, Sendable {

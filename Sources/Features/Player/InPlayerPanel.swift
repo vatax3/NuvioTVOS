@@ -623,6 +623,7 @@ struct InPlayerSourcesPanel: View {
                 sourceDescription: stream.displayDescription,
                 sourceHints: stream.sources ?? [],
                 sourceStableKey: stream.stableKey,
+                clearKeys: stream.behaviorHints?.clearKeys,
                 resumeAt: currentPosition?()
             )
         )

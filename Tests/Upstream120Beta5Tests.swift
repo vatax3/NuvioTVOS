@@ -248,4 +248,47 @@ final class Upstream120Beta5Tests: XCTestCase {
         XCTAssertEqual(RuntimeFormat.minutes(45, locale: Locale(identifier: "en_US")), "45m")
         XCTAssertNotEqual(RuntimeFormat.minutes(80, locale: Locale(identifier: "fr_FR")), "1h 20m")
     }
+
+    // MARK: ClearKey (StreamClearKeysTest, PartyStreamTest; 89520996, c32f495e, 3a40ffb1)
+
+    private let kid = "0123456789abcdef0123456789abcdef"
+    private let key = "fedcba9876543210fedcba9876543210"
+
+    func testClearKeysAcceptEveryShapeAndDropBadPairs() {
+        let pair = "\(kid):\(key)"
+        XCTAssertEqual(ClearKeys.normalise(.object([kid: .string(key)])), pair)
+        XCTAssertEqual(ClearKeys.normalise(.array([.object(["kid": .string(kid), "k": .string(key)])])), pair)
+        XCTAssertEqual(ClearKeys.normalise(.string("\(kid.uppercased()):\(key), bad:pair")), pair)
+        // A UUID-dashed kid and a base64url key name the same pair.
+        let dashed = "01234567-89ab-cdef-0123-456789abcdef"
+        let base64url = Data((0..<16).map { _ in UInt8(0xFF) }).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        XCTAssertEqual(ClearKeys.normalise(.object([dashed: .string(base64url)])), "\(kid):\(String(repeating: "f", count: 32))")
+        XCTAssertNil(ClearKeys.normalise(.string("abcd:ef")))
+        XCTAssertNil(ClearKeys.normalise(.int(3)))
+    }
+
+    func testMpvGetsBothDemuxerOptions() {
+        let options = ClearKeys.lavfOptions("\(kid):\(key)")
+        XCTAssertEqual(options, "cenc_decryption_keys=%65%\(kid)=\(key),decryption_keys=%65%\(kid)=\(key)")
+    }
+
+    func testAClearKeyStreamGoesToMpvAndNowhereElse() {
+        let context = PlayerEngineRouting.Context(
+            setting: .aether, availability: .init(aether: true, mpv: true), hasClearKeys: true
+        )
+        XCTAssertEqual(PlayerEngineRouting.engine(for: context), .mpv)
+        XCTAssertNil(PlayerEngineRouting.fallback(after: .mpv, context: context, invitesAnotherEngine: true, automaticSwitchEnabled: true))
+    }
+
+    func testThePartyStreamCarriesTheHostsKeysUnderTheirName() throws {
+        let stream = PartyStream(mediaKey: "movie|tt1||", url: "https://cdn.example/a.mpd", clearKeys: "\(kid):\(key)")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(stream)) as? [String: Any])
+        XCTAssertEqual(json["clear_keys"] as? String, "\(kid):\(key)")
+        let without = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(PartyStream(mediaKey: "m", url: "u"))) as? [String: Any])
+        XCTAssertNil(without["clear_keys"], "absent, not null")
+        let decoded = try JSONDecoder().decode(PartyStream.self, from: Data(#"{"media_key":"m","url":"u","headers":{},"response_headers":{},"addon_name":"","addon_id":"","clear_keys":"\#(kid):\#(key)"}"#.utf8))
+        XCTAssertEqual(decoded.asStream().behaviorHints?.clearKeys, "\(kid):\(key)")
+    }
 }

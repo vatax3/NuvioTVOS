@@ -97,6 +97,7 @@ final class MPVEngine {
     func start(
         url: String,
         headers: [String: String],
+        clearKeys: String? = nil,
         startAt: Double,
         verboseLogging: Bool,
         hardwareDecoding: MpvHardwareDecodeMode = .hardwareCopy,
@@ -237,6 +238,11 @@ final class MPVEngine {
         if !headers.isEmpty {
             let joined = headers.map { "\($0.key): \($0.value)" }.joined(separator: ",")
             setOption("http-header-fields", joined)
+        }
+        // ClearKey DRM: FFmpeg's CENC decryption, for DASH and MP4 (see `ClearKeys`). One engine
+        // per file here, so there is no previous file's keys to clear.
+        if let clearKeys = clearKeys?.nilIfBlank {
+            setOption("demuxer-lavf-o", ClearKeys.lavfOptions(clearKeys))
         }
         if startAt > 1 {
             setOption("start", String(format: "%.3f", startAt))
