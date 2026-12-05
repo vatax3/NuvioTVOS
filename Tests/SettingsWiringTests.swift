@@ -159,7 +159,8 @@ final class SettingsWiringTests: XCTestCase {
         XCTAssertEqual(merged[0].name, "The Addon's Title", "an existing title is never replaced")
         XCTAssertEqual(merged[0].thumbnail, "s1", "but a missing still is filled")
         XCTAssertEqual(merged[1].name, "TMDB Two")
-        XCTAssertEqual(merged[1].runtime, "44 min")
+        // In the viewer's language since 1.2.0-beta.5 (aeddda7f).
+        XCTAssertEqual(merged[1].runtime, RuntimeFormat.minutes(44))
         XCTAssertNil(merged[2].thumbnail, "another season is not touched")
         XCTAssertEqual(merged.count, 3, "TMDB cannot add episodes the addon does not list")
     }
