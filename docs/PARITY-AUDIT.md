@@ -59,7 +59,7 @@ platform refuses the upstream approach.
 | Addons | Parity | Install, enable, order, remove, rename and catalog configuration. An addon's own settings are reached by handing off its remote `configure` URL to a phone, which is what upstream's addon config server exists to avoid needing — see *Forced*. |
 | Search | Parity for the Stremio surface | Debounced results, recent queries, cancellation, paginated See All. The private discovery service is unavailable. |
 | Discover | Parity for addon catalogs | Tail pagination, de-duplication, cancellation. |
-| Detail and metadata ✻ | Partial | Metadata, cast, companies, trailers, More like this, comments, parental guidance, and since 1.0.19 `videos[].rating` from addon metadata plus the rating-visibility rules including hide-until-watched. Since 1.0.27 the TMDB franchise-collection row and since 1.0.29 the episode-options overlay — which was the only route to marking a single episode watched without playing it, and there was none. Missing: the ratings tab's IMDb scores. |
+| Detail and metadata ✻ | Partial | Metadata, cast, companies, trailers, More like this, comments, parental guidance, and since 1.0.19 `videos[].rating` from addon metadata plus the rating-visibility rules including hide-until-watched. Since 1.0.27 the TMDB franchise-collection row and since 1.0.29 the episode-options overlay — which was the only route to marking a single episode watched without playing it, and there was none. The ratings tab's per-episode IMDb scores are declined: upstream reads them from its own service, whose address is a build secret (`SeriesGraphApi.kt`, `IMDB_RATINGS_API_BASE_URL`). |
 | Collections | Parity | Data shape, live folder sources, ordering, sync. `focusGifUrl`/`heroVideoUrl` retained but not rendered. |
 | Local library/progress ✻ | Parity | Save/remove, Continue Watching, watched threshold, per-profile persistence, account sync, removal from Continue Watching (1.0.18) and a sort control (1.0.19). **Until 1.0.36 neither a removal nor an un-marking survived an account sync** — see the 1.0.0 triage below. **Through 1.0.63 a title watched on another device never reached Continue Watching** (#4): sync brought its resume point but no artwork, and the rail skips a row it cannot draw. Home now fetches the missing previews from the installed metadata addons, as upstream hydrates every entry ([RemoteProgressService.swift:373](../Sources/Data/RemoteProgressService.swift#L373)). |
 | Trakt | Parity | OAuth, progress, list reads, comments, related titles, scrobbling, `sync/watchlist` and `sync/history` writes. Upstream has no `sync/collection`; neither do we. |
@@ -1823,3 +1823,23 @@ Still open: tracking addons, viewer ratings, media servers (Jellyfin, Emby, Plex
 downsampling, the accessibility audit, night mode, ambient mode, and the 428/403 User-Agent fallback
 for an addon-supplied browser agent.
 
+## Backlog: image downsampling (1.0.76)
+
+No upstream window was read; the marker stays at 1.2.0-beta.5. The item was on the last "Still
+open" line. Re-checking that line also settled the status table's last *Missing* clause in Detail
+and metadata: upstream's per-episode IMDb scores (`ImdbEpisodeRatingsRepository.kt`,
+`EpisodeRatingsSection.kt`) come from `SeriesGraphApi`, whose base URL is the build secret
+`IMDB_RATINGS_API_BASE_URL`. That is their backend's private contract, so it is **declined** and the
+row says so.
+
+| Upstream | Ours |
+|---|---|
+| **Decode posters at card size** (0845ea3b7: `ContentCard.kt`, `ModernHomeRows.kt`, Coil request sizes) | **Ported.** Every image was decoded at full size, and lazily on the main thread when first drawn (`UIImage(data:)`). Now each `RemoteImage` reports the size it is laid out at (`RemoteImage.swift:229`), and the loader decodes off the main thread at the pixels that size needs for its content mode, never larger than the image (`:96`, `:132`), rounded up to 32 pixels so a frame moving by a point does not decode again (`:21`). The memory cache is keyed on the decoded size (`:60`). The same image at a new size, such as a card expanding on focus, stays on screen until the new decode replaces it (`:243`). Adaptation: Coil is told a size per request; here the view measures its own, which also covers the expanded-card case upstream fixed by hand. |
+| **Prefetch keys matching card keys** (same commit, `ModernHomeModels.kt`) | **N/A as written**: our `prefetch` has no caller. It now only warms the disk cache (`RemoteImage.swift:146`), so it cannot decode an image at a size no card uses. |
+
+Seen in the simulator at 4K: posters, the hero backdrop and the hero logo load and draw sharp.
+Not measured on an Apple TV HD, where the memory saving matters most.
+
+Still open: tracking addons, viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), the
+accessibility audit, night mode, ambient mode, and the 428/403 User-Agent fallback for an
+addon-supplied browser agent.
