@@ -640,6 +640,12 @@
 "settings.integrations.watch_progress_sub" = "Connect Trakt or Simkl above to read progress from an account";
 "settings.integrations.library" = "Library";
 "settings.integrations.more_like_this" = "More like this";
+"settings.integrations.mdblist_on_hero" = "Use Ratings on Hero";
+"settings.integrations.mdblist_on_hero_sub" = "Show MDBList ratings on the Home hero";
+"settings.integrations.mdblist_rating_order" = "Rating Order";
+"settings.integrations.mdblist_rating_order_sub" = "The first three enabled and available ratings are shown on the hero.";
+"settings.integrations.tmdb_collections" = "Collections";
+"settings.integrations.tmdb_collections_sub" = "TMDB movie collections in release order";
 "settings.integrations.continue_watching" = "Continue Watching";
 "settings.integrations.drop_older_than" = "Drop items older than";
 "settings.integrations.next_up_furthest" = "Next up from furthest episode";

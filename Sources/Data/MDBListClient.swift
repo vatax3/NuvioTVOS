@@ -886,3 +886,25 @@ extension MDBListClient {
         }
     }
 }
+
+extension MDBListClient {
+    /// The ratings for one title with the viewer's own credential: a pasted key, else a
+    /// connected account. Shared by the detail page and the Home hero, as upstream's
+    /// `getRatingsForMeta` serves both; `nil` without a credential or an IMDb id.
+    @MainActor
+    static func ratingsForViewer(
+        imdbId: String?, id: String, type: ContentType, settings: AppSettings
+    ) async -> MDBListRatings? {
+        guard settings.mdblist.enabled,
+              let imdbId = imdbId?.nilIfBlank ?? imdbIdIfCinemeta(id) else { return nil }
+        let apiKey = settings.mdblist.apiKey.trimmingCharacters(in: .whitespaces)
+        let token = apiKey.isEmpty ? (await MDBListSession.token(settings.tracking) ?? "") : ""
+        guard !apiKey.isEmpty || !token.isEmpty else { return nil }
+        return await shared.ratings(imdbId: imdbId, contentType: type, apiKey: apiKey, token: token)
+    }
+
+    /// Cinemeta ids are IMDb ids; other addons prefix their own namespace.
+    static func imdbIdIfCinemeta(_ id: String) -> String? {
+        id.hasPrefix("tt") ? id.split(separator: ":").first.map(String.init) : nil
+    }
+}

@@ -838,6 +838,86 @@ struct MDBListRatings: Hashable, Sendable {
     var isEmpty: Bool {
         [imdb, tmdb, tomatoes, audience, metacritic, trakt, letterboxd, mal].allSatisfy { $0 == nil }
     }
+
+    func value(_ provider: MDBListRatingProvider) -> Double? {
+        switch provider {
+        case .imdb: imdb
+        case .trakt: trakt
+        case .tmdb: tmdb
+        case .tomatoes: tomatoes
+        case .audience: audience
+        case .letterboxd: letterboxd
+        case .metacritic: metacritic
+        case .mal: mal
+        }
+    }
+
+    /// Port of `MDBListRatingsRow`'s ordering: the providers in `order` that have a score, the
+    /// first `maxItems` of them. Upstream passes `enabledRatingOrder()`, so a provider switched
+    /// off never appears, and the heroes pass a limit of three.
+    func entries(
+        order: [MDBListRatingProvider], maxItems: Int = .max
+    ) -> [(provider: MDBListRatingProvider, value: Double)] {
+        Array(order.compactMap { provider in value(provider).map { (provider, $0) } }.prefix(maxItems))
+    }
+}
+
+/// The eight rating sources, by the names upstream stores in `mdblist_rating_order`
+/// (`MDBListSettings.kt`, 1.2.0-beta.5). Declared in their `DEFAULT_RATING_ORDER`.
+enum MDBListRatingProvider: String, SettingsOption {
+    case imdb, trakt, tmdb, tomatoes, audience, letterboxd, metacritic, mal
+
+    static let defaultOrder: [MDBListRatingProvider] = allCases
+
+    var displayName: String {
+        switch self {
+        case .imdb: "IMDb"
+        case .trakt: "Trakt"
+        case .tmdb: "TMDB"
+        case .tomatoes: L10n.text("settings.integrations.rotten_tomatoes", fallback: "Rotten Tomatoes")
+        case .audience: L10n.text("settings.integrations.audience_score", fallback: "Audience score")
+        case .letterboxd: "Letterboxd"
+        case .metacritic: "Metacritic"
+        case .mal: "MyAnimeList"
+        }
+    }
+
+    /// Upstream's `formatMDBListRating`: IMDb, TMDB and Letterboxd always to one decimal, the
+    /// rest as a whole number when they are one.
+    static func format(_ provider: MDBListRatingProvider, _ value: Double) -> String {
+        switch provider {
+        case .imdb, .tmdb, .letterboxd:
+            return String(format: "%.1f", value)
+        default:
+            return value.truncatingRemainder(dividingBy: 1) == 0
+                ? String(Int(value)) : String(format: "%.1f", value)
+        }
+    }
+}
+
+/// `mdblist_rating_order` as upstream stores it: provider names joined by commas.
+///
+/// The tokens are kept as stored, unknown ones included, and a reorder moves only the known ones
+/// through the slots they already hold. Both apps write this key, so a provider the Android app
+/// adds later must survive a reorder made here rather than be dropped from the viewer's list.
+enum MDBListRatingOrder {
+    static func tokens(_ stored: String?) -> [String] {
+        guard let stored else { return MDBListRatingProvider.defaultOrder.map(\.rawValue) }
+        var seen = Set<String>()
+        return stored.split(separator: ",").map(String.init)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty && seen.insert($0).inserted }
+    }
+
+    static func providers(_ tokens: [String]) -> [MDBListRatingProvider] {
+        tokens.compactMap(MDBListRatingProvider.init(rawValue:))
+    }
+
+    static func replacing(_ tokens: [String], with order: [MDBListRatingProvider]) -> [String] {
+        var next = order.makeIterator()
+        return tokens.map { token in
+            MDBListRatingProvider(rawValue: token) != nil ? (next.next()?.rawValue ?? token) : token
+        }
+    }
 }
 
 // MARK: - Trakt (port of TraktAuthService / TraktScrobbleService)

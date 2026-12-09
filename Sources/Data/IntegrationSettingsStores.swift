@@ -348,7 +348,7 @@ final class TrackingSettingsStore: PreferenceStore {
 @Observable
 @MainActor
 final class TmdbSettingsStore: PreferenceStore {
-    init() { super.init(namespace: "tmdb") }
+    init(defaults: UserDefaults = .standard) { super.init(namespace: "tmdb", defaults: defaults) }
 
     override var secureKeys: Set<String> { ["tmdb_api_key"] }
 
@@ -423,6 +423,12 @@ final class TmdbSettingsStore: PreferenceStore {
         set { setBool("tmdb_use_more_like_this", newValue) }
     }
 
+    /// `tmdb_use_collections`: the franchise row on a film's detail page.
+    var useCollections: Bool {
+        get { bool("tmdb_use_collections", default: true) }
+        set { setBool("tmdb_use_collections", newValue) }
+    }
+
     var enrichContinueWatching: Bool {
         get { bool("tmdb_enrich_continue_watching", default: true) }
         set { setBool("tmdb_enrich_continue_watching", newValue) }
@@ -436,7 +442,7 @@ final class TmdbSettingsStore: PreferenceStore {
 @Observable
 @MainActor
 final class MDBListSettingsStore: PreferenceStore {
-    init() { super.init(namespace: "mdblist") }
+    init(defaults: UserDefaults = .standard) { super.init(namespace: "mdblist", defaults: defaults) }
 
     override var secureKeys: Set<String> { ["mdblist_api_key"] }
 
@@ -476,18 +482,53 @@ final class MDBListSettingsStore: PreferenceStore {
     }
 
     var showTrakt: Bool {
-        get { bool("mdblist_show_trakt", default: false) }
+        get { bool("mdblist_show_trakt", default: true) }
         set { setBool("mdblist_show_trakt", newValue) }
     }
 
     var showLetterboxd: Bool {
-        get { bool("mdblist_show_letterboxd", default: false) }
+        get { bool("mdblist_show_letterboxd", default: true) }
         set { setBool("mdblist_show_letterboxd", newValue) }
     }
 
     var showMal: Bool {
-        get { bool("mdblist_show_mal", default: false) }
+        get { bool("mdblist_show_mal", default: true) }
         set { setBool("mdblist_show_mal", newValue) }
+    }
+
+    /// `mdblist_show_on_hero`: the first three enabled ratings on the Home hero, in place of the
+    /// IMDb score.
+    var showOnHero: Bool {
+        get { bool("mdblist_show_on_hero", default: false) }
+        set { setBool("mdblist_show_on_hero", newValue) }
+    }
+
+    /// `mdblist_rating_order`, every provider the stored list names, in its order.
+    var ratingOrder: [MDBListRatingProvider] {
+        get { MDBListRatingOrder.providers(ratingOrderTokens) }
+        set { setString("mdblist_rating_order", MDBListRatingOrder.replacing(ratingOrderTokens, with: newValue).joined(separator: ",")) }
+    }
+
+    private var ratingOrderTokens: [String] {
+        MDBListRatingOrder.tokens(storedValue("mdblist_rating_order") as? String)
+    }
+
+    /// Upstream's `enabledRatingOrder()`: what the detail hero and Home hero draw, in this order.
+    var enabledRatingOrder: [MDBListRatingProvider] {
+        ratingOrder.filter(isShown)
+    }
+
+    func isShown(_ provider: MDBListRatingProvider) -> Bool {
+        switch provider {
+        case .imdb: showImdb
+        case .trakt: showTrakt
+        case .tmdb: showTmdb
+        case .tomatoes: showTomatoes
+        case .audience: showAudience
+        case .letterboxd: showLetterboxd
+        case .metacritic: showMetacritic
+        case .mal: showMal
+        }
     }
 
     var isUsable: Bool { enabled && !apiKey.trimmingCharacters(in: .whitespaces).isEmpty }

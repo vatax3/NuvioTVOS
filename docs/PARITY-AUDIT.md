@@ -79,7 +79,7 @@ platform refuses the upstream approach.
 | Player audio controls | Parity, less two the platform refuses | Output channels, in-player amplification and — since 1.0.24 — persisted amplification, centre-mix level and downmix normalisation. Keep-original-on-downmix and forced optical passthrough cannot exist here as *controls*; see *Forced*, where the second entry also corrects an over-broad claim about passthrough in general. |
 | Dolby Vision profile 7 ✻ | **Adapted (in our favour)** | Upstream carries a forked Matroska extractor, a libdovi bridge, an RPU stripper and DV5→DV8.1 conversion — ~13 files — because ExoPlayer cannot play dual-layer DV. libmpv with the vendored `Libdovi`/`Libplacebo` handles it in-engine. Their five DV settings have no counterpart because they have no problem to solve here. **Unverified on hardware.** |
 | Subtitles ✻ | Parity | Addon and muxed tracks, auto-language/forced rules, style, delay, SDH stripping, charset detection, CJK fallback, and since 1.0.19 mojibake repair. Ours reverses the double encoding rather than tabulating known sequences, so it also covers the Cyrillic, Greek and Japanese cases upstream's table does not. Since 1.0.40 the timing can be corrected by pointing at a line, and the delay reaches the addon-supplied tracks as well as the muxed ones — it had only ever reached the muxed ones, which are not the tracks most viewers use. |
-| External players | Parity | Infuse/VLC/nPlayer/Outplayer hand-off with subtitle forwarding. Skip-segment forwarding is absent. Zidoo monitoring is Android-only. |
+| External players | Parity | Infuse/VLC/nPlayer/Outplayer hand-off with subtitle forwarding. Skip-segment forwarding is *Forced* since 1.0.48: a tvOS hand-off is a URL with nothing to attach it to. Zidoo monitoring is Android-only. |
 | Top Shelf / launcher | Adapted | Publishes Continue Watching with deep links. Android channel fingerprinting is N/A. |
 | In-app updater | Parity | Shipped in 1.0.24, on the About screen. Reads the sideloading feed rather than the releases API — the feed is the artefact that has to be right for anyone to install an update at all, so a check that reads it fails loudly when it is wrong. Versions compare numerically, because `1.0.9` sorts after `1.0.23` as a string. It tells and does not install: nothing sideloaded on tvOS can replace itself. |
 | Localisation ✻ | Parity for two languages | 231 keys in 2 languages against **2,865 strings in 36 languages**. Since 1.0.31 the whole viewing surface is translated — home, search, discover, library, detail, comments, streams, the player chrome and its overlays, profiles — and `Scripts/check-localisation-keys.sh` fails the build on a key missing from either table, present in only one, or defined twice. What remains is **571 literals in `Sources/Features/Settings`** and 46 scattered elsewhere, most of the latter interpolated. **Closed in 1.0.35.** Settings, every settings *option value*, and first run are translated — 1,116 keys in each table against 231 when this audit opened. The **in-app language picker** shipped with it: `L10n` resolves against a chosen bundle, so switching takes effect in place, where upstream restarts its activity and a tvOS app cannot restart itself. What is left in English is brand names, format specifiers and the HTML the three on-TV configuration pages serve to a phone. Previously recorded as missing: Upstream's `ThemeSettingsScreen` holds a language dialog, stores `locale_tag` in an `app_locale` preference and applies it in `MainActivity.attachBaseContext`. This audit previously treated language as a platform matter — tvOS takes it from the system — which is true of tvOS and beside the point about the app being matched. Found by comparing against a second, independent tvOS port that ported it. |
@@ -113,7 +113,8 @@ path and AVFoundation refuses.
   `Partial` for it until 1.0.36; that status was stale from the day this line was written.*
 - ~~**Player audio**~~ — three of the five shipped in **1.0.24**; the other two moved to
   *Forced*, having no tvOS equivalent to build.
-- **External players**: no skip-segment forwarding.
+- ~~**External players**~~ — skip-segment forwarding was found *Forced* in **1.0.48**. This entry
+  is closed; it read as open here until 1.0.74.
 - **Plugins**: CryptoJS legacy DES family.
 - ~~**Localisation**~~ — closed in **1.0.35**. The viewing surface was translated in 1.0.31;
   Settings, every settings *option value* and first run followed, with an in-app language
@@ -1774,3 +1775,28 @@ Ships whole in 1.0.73.
 Still open: tracking addons, viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), image
 downsampling, the accessibility audit, night mode, ambient mode, and the 428/403 User-Agent
 fallback for an addon-supplied browser agent.
+
+## Backlog: MDBList rating order and hero ratings, TMDB Collections (1.0.74)
+
+No upstream window was read; the marker stays at 1.2.0-beta.5. Neither item was on the "Still
+open" line. The key sweep found them: `mdblist_rating_order`, `mdblist_show_on_hero` and
+`tmdb_use_collections` were in the manifest with no verdict in this file and no reader in our tree,
+so the Android app's choices under those keys were ignored here. Each was read at 1.2.0-beta.5
+before it was ported. The other keys the sweep prints are ExoPlayer, buffer, Dolby Vision, trailer,
+parallel-download and ambient keys under verdicts named by feature, or legacy keys routed in
+`SettingsBlob.swift`, with one exception, listed at the end.
+
+| Upstream | Ours |
+|---|---|
+| **Rating order** (`mdblist_rating_order`, `MDBListSettings.kt`, `MDBListRatingsRow.kt`) | **A defect.** Our ratings row used a fixed order of its own (IMDb, TMDB, RT, Audience, Metacritic, Trakt…). Upstream's order is IMDb, Trakt, TMDB, RT, Audience, Letterboxd, Metacritic, MAL, and the viewer can change it. Ported: their default and comma-joined storage (`IntegrationClients.swift:867`, `:903`; `IntegrationSettingsStores.swift:507`), `enabledRatingOrder()` (`:517`), the row's ordering and limit (`IntegrationClients.swift:858`), and their number formatting (`:887`): IMDb, TMDB and Letterboxd always to one decimal, other sources as a whole number when they are one. The detail strip follows the order (`FocusableCard.swift:376`). The order is reordered in settings, where the switches are also listed in it (`IntegrationsSettingsContent.swift:575`). Adaptations: up and down buttons, as for the stream sorter, where upstream moves a row in a drag mode; a coloured label per source where upstream draws its logo. A provider name this app does not know keeps its place through a reorder, so the Android app's list survives one made here. |
+| **Source defaults** (`MDBListSettingsDataStore.kt`) | **A defect, found while porting the order.** Trakt, Letterboxd and MyAnimeList defaulted to off here and on upstream (`IntegrationSettingsStores.swift:485`). A viewer who never touched those switches now sees those scores, as an Android viewer always has. |
+| **Use Ratings on Hero** (`mdblist_show_on_hero`, `ModernHomeHero.kt`, `HeroCarousel.kt`) | **Ported** (`HomeView.swift:670`, drawn at `:641`): the first three enabled sources with a score replace the IMDb score in the hero's meta row. The Modern hero draws them only while ratings are visible on Home, the Classic hero always, as in upstream. Off by default (`IntegrationSettingsStores.swift:501`), with a switch in MDBList settings (`IntegrationsSettingsContent.swift:567`). The detail page and the hero share one loader that uses the viewer's credential (`MDBListClient.swift:895`). Adaptation: the scores are fetched for the title on the hero when it gets there, where upstream enriches every hero candidate in advance. Our Grid layout has no hero, so there is nothing to draw there. |
+| **Collections** (`tmdb_use_collections`, `MetaDetailsViewModel.kt` `loadCollectionAsync`) | **A defect.** The franchise row was ported in 1.0.27 without its switch, so turning it off on Android did not hide it here. Now read where the row is loaded (`MetaDetailsViewModel.swift:437`), on by default (`IntegrationSettingsStores.swift:427`), with a switch in TMDB settings after More like this (`IntegrationsSettingsContent.swift:526`). |
+
+The stale *External players* row and its *Partial* entry, which still said "no skip-segment
+forwarding" after 1.0.48 closed it as *Forced*, are corrected above.
+
+Still open: tracking addons, viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), image
+downsampling, the accessibility audit, night mode, ambient mode, the 428/403 User-Agent fallback
+for an addon-supplied browser agent, and TMDB enrichment on Modern Home (`tmdb_modern_home_enabled`,
+off by default upstream; found by this sweep and not yet scoped).

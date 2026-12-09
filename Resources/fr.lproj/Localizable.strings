@@ -640,6 +640,12 @@
 "settings.integrations.watch_progress_sub" = "Connectez Trakt ou Simkl ci-dessus pour lire la progression depuis un compte";
 "settings.integrations.library" = "Bibliothèque";
 "settings.integrations.more_like_this" = "Titres similaires";
+"settings.integrations.mdblist_on_hero" = "Notes dans la vedette";
+"settings.integrations.mdblist_on_hero_sub" = "Afficher les notes MDBList dans la vedette de l’accueil";
+"settings.integrations.mdblist_rating_order" = "Ordre des notes";
+"settings.integrations.mdblist_rating_order_sub" = "Les trois premières notes activées et disponibles s’affichent dans la vedette.";
+"settings.integrations.tmdb_collections" = "Collections";
+"settings.integrations.tmdb_collections_sub" = "Les sagas de films TMDB, par ordre de sortie";
 "settings.integrations.continue_watching" = "Reprendre";
 "settings.integrations.drop_older_than" = "Retirer les éléments plus anciens que";
 "settings.integrations.next_up_furthest" = "Prochain épisode depuis le plus avancé";

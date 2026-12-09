@@ -612,6 +612,7 @@ struct ModernHeroInfo: View {
     @Environment(AppSettings.self) private var settings
     let item: MetaPreview?
     @State private var logoFailed = false
+    @State private var mdbListRatings: MDBListRatings?
 
     var body: some View {
         VStack(alignment: .leading, spacing: NuvioTheme.spacing.md) {
@@ -621,7 +622,7 @@ struct ModernHeroInfo: View {
                 titleBlock(item)
 
                 let badges = HeroMetaBadges.texts(ageRating: item.ageRating, status: item.status)
-                if !metaTokens(item).isEmpty || !badges.isEmpty {
+                if !metaTokens(item).isEmpty || !badges.isEmpty || showsHeroRatings {
                     HStack(spacing: NuvioTheme.spacing.md) {
                         ForEach(Array(metaTokens(item).enumerated()), id: \.offset) { index, token in
                             if index > 0 {
@@ -635,6 +636,9 @@ struct ModernHeroInfo: View {
                         }
                         if !badges.isEmpty {
                             HeroMetaBadge(texts: badges, color: colors.textSecondary)
+                        }
+                        if showsHeroRatings, let mdbListRatings {
+                            RatingsStrip(ratings: mdbListRatings, maxItems: 3)
                         }
                     }
                 }
@@ -654,6 +658,38 @@ struct ModernHeroInfo: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(NuvioMotion.mediumTween, value: item?.rowKey)
+        .task(id: heroRatingsRequest) { await loadHeroRatings() }
+    }
+
+    // MARK: MDBList ratings (`mdblist_show_on_hero`)
+
+    /// Upstream's `hasMdbListRatings`: the setting is on and the title has any score. They then
+    /// replace the IMDb entry, and the strip shows the first three enabled sources in the
+    /// viewer's order. The Modern hero draws them only while ratings are visible on Home; the
+    /// Classic hero always does (`ModernHomeHero.kt`, `HeroCarousel.kt`).
+    private var hasHeroRatings: Bool {
+        settings.mdblist.showOnHero && mdbListRatings.map { !$0.isEmpty } == true
+    }
+
+    private var showsHeroRatings: Bool {
+        hasHeroRatings && (settings.layout.selectedLayout != .modern
+            || settings.layout.homeRatingsVisibility.showsRatings)
+    }
+
+    private var heroRatingsRequest: String {
+        "\(item?.id ?? "")|\(settings.mdblist.showOnHero)|\(settings.mdblist.enabled)"
+    }
+
+    /// Fetched for the title on the hero, where upstream enriches every hero candidate; the
+    /// client caches by title, so returning to one costs nothing.
+    private func loadHeroRatings() async {
+        mdbListRatings = nil
+        guard let item, settings.mdblist.showOnHero else { return }
+        let ratings = await MDBListClient.ratingsForViewer(
+            imdbId: item.imdbId, id: item.id, type: item.type, settings: settings
+        )
+        guard !Task.isCancelled else { return }
+        mdbListRatings = ratings
     }
 
     @ViewBuilder
@@ -676,7 +712,7 @@ struct ModernHeroInfo: View {
     private func metaTokens(_ item: MetaPreview) -> [String] {
         var tokens: [String] = []
         if let info = item.releaseInfo?.nilIfBlank { tokens.append(info) }
-        if settings.layout.homeRatingsVisibility.showsRatings, let rating = item.imdbRating {
+        if settings.layout.homeRatingsVisibility.showsRatings, !hasHeroRatings, let rating = item.imdbRating {
             tokens.append(String(format: "★ %.1f", rating))
         }
         if let runtime = item.runtime?.nilIfBlank { tokens.append(runtime) }

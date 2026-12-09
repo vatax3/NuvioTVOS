@@ -521,6 +521,11 @@ struct TmdbSettingsCard: View {
                     SettingsToggle(title: L10n.text("settings.integrations.certifications", fallback: "Certifications"), isOn: $tmdb.useReleaseDates)
                     SettingsToggle(title: L10n.text("settings.integrations.more_like_this", fallback: "More like this"), isOn: $tmdb.useMoreLikeThis)
                     SettingsToggle(
+                        title: L10n.text("settings.integrations.tmdb_collections", fallback: "Collections"),
+                        subtitle: L10n.text("settings.integrations.tmdb_collections_sub", fallback: "TMDB movie collections in release order"),
+                        isOn: $tmdb.useCollections
+                    )
+                    SettingsToggle(
                         title: L10n.text("settings.integrations.enrich_cw", fallback: "Enrich Continue Watching"),
                         subtitle: L10n.text("settings.integrations.enrich_cw_sub", fallback: "Use TMDB stills for in-progress episodes"),
                         isOn: $tmdb.enrichContinueWatching
@@ -556,17 +561,39 @@ struct MDBListSettingsCard: View {
                         masked: true,
                         text: $mdblist.apiKey
                     )
-                    SettingsToggle(title: "IMDb", isOn: $mdblist.showImdb)
-                    SettingsToggle(title: "TMDB", isOn: $mdblist.showTmdb)
-                    SettingsToggle(title: L10n.text("settings.integrations.rotten_tomatoes", fallback: "Rotten Tomatoes"), isOn: $mdblist.showTomatoes)
-                    SettingsToggle(title: L10n.text("settings.integrations.audience_score", fallback: "Audience score"), isOn: $mdblist.showAudience)
-                    SettingsToggle(title: "Metacritic", isOn: $mdblist.showMetacritic)
-                    SettingsToggle(title: "Trakt", isOn: $mdblist.showTrakt)
-                    SettingsToggle(title: "Letterboxd", isOn: $mdblist.showLetterboxd)
-                    SettingsToggle(title: "MyAnimeList", isOn: $mdblist.showMal)
+                    SettingsToggle(
+                        title: L10n.text("settings.integrations.mdblist_on_hero", fallback: "Use Ratings on Hero"),
+                        subtitle: L10n.text("settings.integrations.mdblist_on_hero_sub", fallback: "Show MDBList ratings on the Home hero"),
+                        isOn: $mdblist.showOnHero
+                    )
+                    // In the viewer's order, as upstream lists them: each row is a source's switch.
+                    ForEach(mdblist.ratingOrder) { provider in
+                        SettingsToggle(title: provider.displayName, isOn: mdbListToggle(provider, in: mdblist))
+                    }
+                    // Adaptation: up and down buttons, as for the stream sorter, where upstream
+                    // moves a row in a drag mode of its list.
+                    SettingsPriorityListRow(
+                        title: L10n.text("settings.integrations.mdblist_rating_order", fallback: "Rating Order"),
+                        subtitle: L10n.text("settings.integrations.mdblist_rating_order_sub", fallback: "The first three enabled and available ratings are shown on the hero."),
+                        order: $mdblist.ratingOrder
+                    )
                 }
             }
         }
+    }
+}
+
+private func mdbListToggle(_ provider: MDBListRatingProvider, in mdblist: MDBListSettingsStore) -> Binding<Bool> {
+    @Bindable var mdblist = mdblist
+    return switch provider {
+    case .imdb: $mdblist.showImdb
+    case .trakt: $mdblist.showTrakt
+    case .tmdb: $mdblist.showTmdb
+    case .tomatoes: $mdblist.showTomatoes
+    case .audience: $mdblist.showAudience
+    case .letterboxd: $mdblist.showLetterboxd
+    case .metacritic: $mdblist.showMetacritic
+    case .mal: $mdblist.showMal
     }
 }
 

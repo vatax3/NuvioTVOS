@@ -372,12 +372,8 @@ final class MetaDetailsViewModel {
     /// longer has to go and fetch an API key as well. The key still wins where there is one — see
     /// `MDBListClient.ratings`.
     private func loadRatings(meta: Meta, settings: AppSettings) async {
-        guard settings.mdblist.enabled, let imdbId = meta.imdbId ?? idIfImdb(meta.id) else { return }
-        let apiKey = settings.mdblist.apiKey.trimmingCharacters(in: .whitespaces)
-        let token = apiKey.isEmpty ? (await MDBListSession.token(settings.tracking) ?? "") : ""
-        guard !apiKey.isEmpty || !token.isEmpty else { return }
-        ratings = await MDBListClient.shared.ratings(
-            imdbId: imdbId, contentType: meta.type, apiKey: apiKey, token: token
+        ratings = await MDBListClient.ratingsForViewer(
+            imdbId: meta.imdbId, id: meta.id, type: meta.type, settings: settings
         )
     }
 
@@ -436,7 +432,9 @@ final class MetaDetailsViewModel {
         meta: Meta,
         settings: AppSettings
     ) async {
-        guard meta.type == .movie, let reference, settings.tmdb.isUsable else {
+        // `tmdb_use_collections`, as upstream's `loadCollectionAsync` checks it.
+        guard meta.type == .movie, let reference, settings.tmdb.isUsable,
+              settings.tmdb.useCollections else {
             collection = nil
             return
         }

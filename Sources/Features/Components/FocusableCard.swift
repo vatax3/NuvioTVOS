@@ -368,36 +368,26 @@ struct WatchProgressBar: View {
     }
 }
 
-// MARK: - Aggregated ratings (port of the MDBList strip on the detail hero)
+// MARK: - Aggregated ratings (port of `MDBListRatingsRow`)
 
+/// The viewer's enabled sources in their chosen order (`mdblist_rating_order`), on the detail
+/// hero and — limited to three — on the Home hero. Adaptation: a coloured label per source where
+/// upstream draws each source's logo.
 struct RatingsStrip: View {
     @Environment(\.nuvioColors) private var colors
     @Environment(AppSettings.self) private var settings
 
     let ratings: MDBListRatings
-
-    private var entries: [(label: String, value: Double, tint: Color)] {
-        var rows: [(String, Double, Color)] = []
-        let mdblist = settings.mdblist
-        if mdblist.showImdb, let value = ratings.imdb { rows.append(("IMDb", value, colors.sourceImdb)) }
-        if mdblist.showTmdb, let value = ratings.tmdb { rows.append(("TMDB", value, colors.sourceTmdb)) }
-        if mdblist.showTomatoes, let value = ratings.tomatoes { rows.append(("RT", value, colors.error)) }
-        if mdblist.showAudience, let value = ratings.audience { rows.append(("Audience", value, colors.warning)) }
-        if mdblist.showMetacritic, let value = ratings.metacritic { rows.append(("Metacritic", value, colors.info)) }
-        if mdblist.showTrakt, let value = ratings.trakt { rows.append(("Trakt", value, colors.sourceTrakt)) }
-        if mdblist.showLetterboxd, let value = ratings.letterboxd { rows.append(("Letterboxd", value, colors.success)) }
-        if mdblist.showMal, let value = ratings.mal { rows.append(("MAL", value, colors.sourceMdblist)) }
-        return rows
-    }
+    var maxItems: Int = .max
 
     var body: some View {
         HStack(spacing: NuvioTheme.spacing.lg) {
-            ForEach(entries, id: \.label) { entry in
+            ForEach(ratings.entries(order: settings.mdblist.enabledRatingOrder, maxItems: maxItems), id: \.provider) { entry in
                 HStack(spacing: NuvioTheme.spacing.xs) {
-                    Text(entry.label)
+                    Text(label(entry.provider))
                         .nuvioText(NuvioTypography.labelSmall)
-                        .foregroundStyle(entry.tint)
-                    Text(formatted(entry.value))
+                        .foregroundStyle(tint(entry.provider))
+                    Text(MDBListRatingProvider.format(entry.provider, entry.value))
                         .nuvioText(NuvioTextStyles.metadata)
                         .foregroundStyle(colors.textPrimary)
                 }
@@ -405,9 +395,30 @@ struct RatingsStrip: View {
         }
     }
 
-    /// MDBList mixes 0–10 and 0–100 scales depending on the source.
-    private func formatted(_ value: Double) -> String {
-        value > 10 ? String(format: "%.0f", value) : String(format: "%.1f", value)
+    private func label(_ provider: MDBListRatingProvider) -> String {
+        switch provider {
+        case .imdb: "IMDb"
+        case .tmdb: "TMDB"
+        case .tomatoes: "RT"
+        case .audience: "Audience"
+        case .metacritic: "Metacritic"
+        case .trakt: "Trakt"
+        case .letterboxd: "Letterboxd"
+        case .mal: "MAL"
+        }
+    }
+
+    private func tint(_ provider: MDBListRatingProvider) -> Color {
+        switch provider {
+        case .imdb: colors.sourceImdb
+        case .tmdb: colors.sourceTmdb
+        case .tomatoes: colors.error
+        case .audience: colors.warning
+        case .metacritic: colors.info
+        case .trakt: colors.sourceTrakt
+        case .letterboxd: colors.success
+        case .mal: colors.sourceMdblist
+        }
     }
 }
 
