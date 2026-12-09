@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.76",
+          "buildVersion": "78",
+          "date": "2026-12-09",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Changed\n- **Images are decoded at the size they are shown**: posters, backdrops and logos are now decoded in the background at the resolution their card or hero needs, instead of at full size on first display. Rails use less memory and scroll with fewer stalls, most noticeably on Apple TV HD. A card that grows on focus keeps its image on screen while the larger version is prepared.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.76/Nuvio-1.0.76-tvOS-unsigned.ipa",
+          "size": 41935625,
+          "minOSVersion": "18.0",
+          "sha256": "f9d17f02f2b8aee324939a687c975b7be331ca4d287f6208f78b9991dbce791c"
+        },
+        {
           "version": "1.0.75",
           "buildVersion": "77",
           "date": "2026-12-09",
@@ -676,11 +686,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.75",
+      "version": "1.0.76",
       "versionDate": "2026-12-09",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Added\n- **TMDB on the Home hero**: with TMDB enabled, the title on the Home hero shows TMDB's backdrop, logo, description, genres, runtime, age rating and status. In the Modern layout this needs the new *Enable on Modern Home* setting (Settings → Integrations → TMDB), off by default as on Android TV; there the title is also shown in the TMDB language.\n\n### Changed\n- **Watch progress and Library sources default to Trakt**, as on Android TV. Without a connected Trakt account they use Nuvio Sync and the Nuvio Library, as before.\n- **Source names**: \"This device\" is now *Nuvio Sync* for watch progress and *Nuvio Library* for the library, the names used on Android TV.\n- **Signing out of the account behind a source** switches that source to Nuvio and remembers the choice; signing back in restores it. Choosing a source by hand clears the remembered one. This happens while the tracking settings are open, as on Android TV.\n\n### Fixed\n- Choosing Nuvio Sync for watch progress no longer switches the Android TV app to Trakt through account sync.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.75/Nuvio-1.0.75-tvOS-unsigned.ipa",
-      "size": 41905854,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Changed\n- **Images are decoded at the size they are shown**: posters, backdrops and logos are now decoded in the background at the resolution their card or hero needs, instead of at full size on first display. Rails use less memory and scroll with fewer stalls, most noticeably on Apple TV HD. A card that grows on focus keeps its image on screen while the larger version is prepared.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.76/Nuvio-1.0.76-tvOS-unsigned.ipa",
+      "size": 41935625,
       "minOSVersion": "18.0"
     }
   ],
