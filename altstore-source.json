@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.77",
+          "buildVersion": "79",
+          "date": "2026-12-09",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n## Added\n\n- **Tracking addons.** Stremio addons that declare the `player` resource are now told when playback starts, pauses and stops, with the position and duration; the current state is sent again after a seek. Addons that declare the `library` resource are told when a title is added to or removed from the library, and when titles or episodes are marked watched or unwatched by hand. Events follow the stremio-core protocol, go only to enabled addons that accept the title's type and id, and are delivered in order for each addon without a slow addon holding up the others.\n- **Consent before installing a tracking addon.** Installing an addon that declares `player` or `library` from the Addon Manager, the addon configurator or the first-run setup now shows what the addon will receive, and the Install button works only once the consent box is ticked. Addons restored from the Nuvio account install as before.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.77/Nuvio-1.0.77-tvOS-unsigned.ipa",
+          "size": 41976890,
+          "minOSVersion": "18.0",
+          "sha256": "0b6dd0b09eca187792574c8f8813f5258fcb5147b13ac176bef3307d2a8f8a78"
+        },
+        {
           "version": "1.0.76",
           "buildVersion": "78",
           "date": "2026-12-09",
@@ -686,11 +696,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.76",
+      "version": "1.0.77",
       "versionDate": "2026-12-09",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Changed\n- **Images are decoded at the size they are shown**: posters, backdrops and logos are now decoded in the background at the resolution their card or hero needs, instead of at full size on first display. Rails use less memory and scroll with fewer stalls, most noticeably on Apple TV HD. A card that grows on focus keeps its image on screen while the larger version is prepared.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.76/Nuvio-1.0.76-tvOS-unsigned.ipa",
-      "size": 41935625,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n## Added\n\n- **Tracking addons.** Stremio addons that declare the `player` resource are now told when playback starts, pauses and stops, with the position and duration; the current state is sent again after a seek. Addons that declare the `library` resource are told when a title is added to or removed from the library, and when titles or episodes are marked watched or unwatched by hand. Events follow the stremio-core protocol, go only to enabled addons that accept the title's type and id, and are delivered in order for each addon without a slow addon holding up the others.\n- **Consent before installing a tracking addon.** Installing an addon that declares `player` or `library` from the Addon Manager, the addon configurator or the first-run setup now shows what the addon will receive, and the Install button works only once the consent box is ticked. Addons restored from the Nuvio account install as before.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.77/Nuvio-1.0.77-tvOS-unsigned.ipa",
+      "size": 41976890,
       "minOSVersion": "18.0"
     }
   ],
