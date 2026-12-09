@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.74",
+          "buildVersion": "76",
+          "date": "2026-12-09",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Added\n- **MDBList ratings on the Home hero**: a new setting (Settings → Integrations → MDBList → Use Ratings on Hero) shows the first three enabled ratings in the hero in place of the IMDb score. Off by default.\n- **Rating order**: MDBList ratings can be reordered in the same settings, and the details page and the hero follow that order. The order is synced with the Android TV app.\n- **Collections switch** in TMDB settings, to hide the franchise row on a film's details page.\n\n### Changed\n- **Default rating order** is now IMDb, Trakt, TMDB, Rotten Tomatoes, Audience, Letterboxd, Metacritic, MyAnimeList, as on Android TV.\n- **Trakt, Letterboxd and MyAnimeList ratings** are shown by default, as on Android TV.\n- **Rating numbers** are formatted as on Android TV: IMDb, TMDB and Letterboxd always with one decimal, other sources as whole numbers when they are whole.\n\n### Fixed\n- Turning off the franchise row or changing the rating order on Android TV is now respected here through account sync.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.74/Nuvio-1.0.74-tvOS-unsigned.ipa",
+          "size": 41895542,
+          "minOSVersion": "18.0",
+          "sha256": "237279bb1de75f1e49fafbd3158bba447e734c4e1df2a1c009a2069c87554469"
+        },
+        {
           "version": "1.0.73",
           "buildVersion": "75",
           "date": "2026-12-05",
@@ -656,11 +666,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.73",
-      "versionDate": "2026-12-05",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Added\n- **Episode calendar**: a Calendar page in the sidebar shows what airs for the series you follow, as a month grid or as an agenda (switch at the top of the page). Followed series come from the library, Simkl shows and recent watching. Schedules are refreshed from the addons and synced with the Android TV app through the Nuvio account.\n- **Premieres on Continue Watching**: a library series not started yet is offered its first episode from a week before it airs (when unaired episodes are shown) until two months after.\n- **Watched button on the details page**: films, single videos and whole series can be marked watched or unwatched from the buttons under the title. For a series it marks every aired episode.\n- **ClearKey-protected streams**: DASH and MP4 streams whose addon supplies ClearKey keys now play on the MPV engine. Watch parties pass the host's keys to guests.\n- **Subtitles served as ZIP archives** are unpacked; from a season pack, the playing episode's subtitle is picked.\n- **Crossing seasons from the episode row**: pressing Right on a season's last episode opens the next season, Left on the first opens the previous one.\n- **Age rating and status badge** in the Home hero.\n- **Links into Nuvio from addons**: a stream that is a `nuvio://` link opens that page in the app and can be picked by auto-play.\n\n### Changed\n- **Poster labels in the Modern layout** now have their own setting, off by default as on Android TV (Settings → Layout → Show labels while Modern is selected).\n- **Runtimes from TMDB** are written in the app's language.\n- **Plugin requests** identify as Nuvio, and provider requests without a User-Agent use a browser one, as on Android TV.\n\n### Fixed\n- **Next Up no longer hidden by an old resume point**: a series with a half-watched episode and later episodes finished now offers the next episode instead of the abandoned one.\n- **Preferred subtitle language** now orders addon subtitles by default; it was compared against a placeholder that matched no track. With *Show only preferred languages* on, subtitles were hidden; tracks with no language are now kept.\n- **Show Chapters** now syncs with the profile.\n- **Stream badges** also match the addon's binge group (for example `1080p|WEBRip`).\n- **Content warnings** appear once playback has started, and only once.\n- **Continue Watching blur** only covers an episode still, never the series artwork.\n- **Catalog paging** on Home, Discover and See All no longer requests overlapping pages.\n- **Episode matching** by title works for non-Latin and accented titles.\n- **External web links** from addons are no longer sent to the player.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.73/Nuvio-1.0.73-tvOS-unsigned.ipa",
-      "size": 41889001,
+      "version": "1.0.74",
+      "versionDate": "2026-12-09",
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Added\n- **MDBList ratings on the Home hero**: a new setting (Settings → Integrations → MDBList → Use Ratings on Hero) shows the first three enabled ratings in the hero in place of the IMDb score. Off by default.\n- **Rating order**: MDBList ratings can be reordered in the same settings, and the details page and the hero follow that order. The order is synced with the Android TV app.\n- **Collections switch** in TMDB settings, to hide the franchise row on a film's details page.\n\n### Changed\n- **Default rating order** is now IMDb, Trakt, TMDB, Rotten Tomatoes, Audience, Letterboxd, Metacritic, MyAnimeList, as on Android TV.\n- **Trakt, Letterboxd and MyAnimeList ratings** are shown by default, as on Android TV.\n- **Rating numbers** are formatted as on Android TV: IMDb, TMDB and Letterboxd always with one decimal, other sources as whole numbers when they are whole.\n\n### Fixed\n- Turning off the franchise row or changing the rating order on Android TV is now respected here through account sync.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.74/Nuvio-1.0.74-tvOS-unsigned.ipa",
+      "size": 41895542,
       "minOSVersion": "18.0"
     }
   ],
