@@ -42,6 +42,11 @@ struct PlayerView: View {
     /// One prefetch per playback. See `prefetchNextEpisodeIfDue`.
     @State private var didPrefetchNextEpisode = false
     @State private var didSendTrackingStop = false
+    /// Stremio `player` events for tracking addons. See `AddonPlayerEventState`.
+    @State private var addonPlayerEvents = AddonPlayerEventState()
+    @State private var addonPlayerEnded = false
+    @State private var addonSeekResend: Task<Void, Never>?
+    @State private var lastObservedPosition: Double?
     @State private var subtitles = SubtitleTrackController()
     /// AniSkip intervals are deliberately owned by the player rather than the detail screen:
     /// an episode can be started from Continue Watching, a deep link, or the stream picker.
@@ -248,6 +253,7 @@ struct PlayerView: View {
             postPlayTask?.cancel()
             parentalGuideTask?.cancel()
             pauseOverlayTask?.cancel()
+            addonSeekResend?.cancel()
         }
         .onChange(of: scenePhase) { _, phase in
             // Coming back from the background can clear the flag underneath us.
@@ -1153,6 +1159,11 @@ struct PlayerView: View {
             hasStartedPlayback = true
             showParentalGuideIfReady()
         }
+        if !paused, !loading {
+            emitAddonPlayerEvent(.start)
+        } else if paused, !wasPaused, !isRouteChangePause {
+            emitAddonPlayerEvent(.pause)
+        }
         if paused != wasPaused {
             // Published from here rather than left to the loop's mismatch delay: that delay is
             // there to absorb a disagreement that arrives from elsewhere, and a viewer pressing
@@ -1253,6 +1264,12 @@ struct PlayerView: View {
     /// cadence would be wasteful, but using only the five-second persistence tick makes a short
     /// recap interval impossible to catch.
     private func observePlaybackTime(_ position: Double, _ duration: Double) {
+        // A jump, back or forward, is a seek: the addons hear the current state again once it
+        // settles, upstream's `scheduleProgressSyncAfterSeek`.
+        if let last = lastObservedPosition, last > 0, position < last - 1 || position > last + 3 {
+            scheduleAddonSeekResend()
+        }
+        lastObservedPosition = position
         playbackPosition = position
         if duration.isFinite, duration > 0 {
             let durationWasUnknown = playbackDuration == 0
@@ -1757,6 +1774,8 @@ struct PlayerView: View {
     }
 
     private func scrobbleStop(progressPercent explicitPercent: Double? = nil) {
+        emitAddonPlayerEvent(.stop)
+        addonPlayerEnded = true
         guard !didSendTrackingStop else { return }
         let percent = explicitPercent ?? {
             guard playbackDuration > 0 else { return 0 }
@@ -1784,6 +1803,38 @@ struct PlayerView: View {
         }
         simklSessionActive = false
         mdbListSessionActive = false
+    }
+
+    // MARK: Tracking addons
+
+    /// Upstream's `emitAddonPlayerEvent` (1.2.0-beta.5, 868e6a4f0): the episode's own id, else the
+    /// title's, with the position and duration in milliseconds. A debrid placeholder clip is
+    /// reported to nobody.
+    private func emitAddonPlayerEvent(_ action: AddonPlayerAction, resend: Bool = false) {
+        guard !addonPlayerEnded else { return }
+        let duration = playbackDuration.isFinite ? max(playbackDuration, 0) : 0
+        let durationMs = Int64(duration * 1000)
+        guard !AddonEvents.isShortPlaceholder(durationMs: durationMs) else { return }
+        let target = (request.videoId.nilIfBlank ?? request.contentId.nilIfBlank).map {
+            AddonPlayerEventTarget(type: request.contentType, videoId: $0)
+        }
+        let positionMs = Int64(max(playbackPosition.isFinite ? playbackPosition : 0, 0) * 1000)
+        for event in addonPlayerEvents.emit(action, target: target, resend: resend) {
+            AddonEventDispatcher.shared.player(
+                event.target, action: event.action,
+                currentTimeMs: positionMs, durationMs: durationMs, addons: addons.enabledAddons
+            )
+        }
+    }
+
+    /// `seekProgressSyncDebounceMs`: 700 ms after the last jump.
+    private func scheduleAddonSeekResend() {
+        addonSeekResend?.cancel()
+        addonSeekResend = Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let action = addonPlayerEvents.lastAction else { return }
+            emitAddonPlayerEvent(action, resend: true)
+        }
     }
 
     // MARK: Simkl

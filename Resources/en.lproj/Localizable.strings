@@ -1558,3 +1558,12 @@
 "calendar.new_season" = "New season";
 "calendar.aired" = "Aired";
 "calendar.airs" = "Airs";
+
+/* Tracking addons: consent before installing an addon that declares player or library (upstream 1.2.0-beta.5). */
+"addon_tracking_consent.title" = "Tracking addon";
+"addon_tracking_consent.body" = "%@ is a tracking addon. Nuvio will send it your activity: what you play, pause and stop with the playback position, what you add to or remove from your library, and what you mark as watched or unwatched. This data leaves Nuvio and is handled by the addon's developer and the service it connects to.";
+"addon_tracking_consent.checkbox" = "I agree to share my watch activity and library with this addon";
+"addon_tracking_consent.checked" = "Checked";
+"addon_tracking_consent.unchecked" = "Not checked";
+"addon_tracking_consent.cancel" = "Cancel";
+"addon_tracking_consent.install" = "Install";

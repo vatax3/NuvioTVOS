@@ -252,27 +252,56 @@ final class AddonStore {
         }
         do {
             let manifest = try await client.fetchManifest(rawUrl: canonical)
-            if let index = installed.firstIndex(where: {
-                $0.baseUrl.caseInsensitiveCompare(canonical) == .orderedSame
-            }) {
-                installed[index].manifest = manifest
-                installed[index].fetchedAt = Date()
-                installed[index].enabled = true
-            } else {
-                installed.append(InstalledAddon(
-                    baseUrl: canonical, enabled: true, manifest: manifest, fetchedAt: Date()
-                ))
-            }
-            lastError = nil
-            cancelRemoval(canonical)
-            persistAddons()
-            syncCatalogOrder()
-            return .success(manifest)
+            return .success(adopt(manifest, canonical: canonical))
         } catch {
             lastError = error.localizedDescription
             log.error("Install failed for \(canonical, privacy: .public): \(error.localizedDescription, privacy: .public)")
             return .failure(error)
         }
+    }
+
+    /// The viewer's own install: upstream's `installAddon` (868e6a4f0). An addon that declares
+    /// `player` or `library` is kept only once the viewer has ticked the consent box; declining
+    /// leaves nothing installed and answers `TrackingAddonConsent.Declined`. The account's own
+    /// addon list goes through `install(url:)`, which asks nothing, as upstream's sync does.
+    func install(url rawUrl: String, consent: TrackingAddonConsent) async -> Result<Addon, Error> {
+        let canonical = StremioURL.canonicalize(rawUrl)
+        guard !canonical.isEmpty else {
+            return .failure(StremioError.invalidURL(rawUrl))
+        }
+        let manifest: Addon
+        do {
+            manifest = try await client.fetchManifest(rawUrl: canonical)
+        } catch {
+            lastError = error.localizedDescription
+            log.error("Install failed for \(canonical, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return .failure(error)
+        }
+        if manifest.isTrackingAddon {
+            guard await consent.request(installUrl: canonical, addon: manifest) else {
+                return .failure(TrackingAddonConsent.Declined())
+            }
+        }
+        return .success(adopt(manifest, canonical: canonical))
+    }
+
+    private func adopt(_ manifest: Addon, canonical: String) -> Addon {
+        if let index = installed.firstIndex(where: {
+            $0.baseUrl.caseInsensitiveCompare(canonical) == .orderedSame
+        }) {
+            installed[index].manifest = manifest
+            installed[index].fetchedAt = Date()
+            installed[index].enabled = true
+        } else {
+            installed.append(InstalledAddon(
+                baseUrl: canonical, enabled: true, manifest: manifest, fetchedAt: Date()
+            ))
+        }
+        lastError = nil
+        cancelRemoval(canonical)
+        persistAddons()
+        syncCatalogOrder()
+        return manifest
     }
 
     func uninstall(baseUrl: String) {

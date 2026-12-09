@@ -58,6 +58,7 @@ struct FirstRunView: View {
     @State private var installing: String?
     @State private var installed: Set<String> = []
     @State private var failed: Set<String> = []
+    @State private var trackingConsent = TrackingAddonConsent()
 
     /// The same list the Add-on Manager offers, minus the two that ship installed.
     private static let suggestions: [(name: String, detail: String, url: String)] = [
@@ -84,6 +85,7 @@ struct FirstRunView: View {
             }
             .scrollClipDisabled()
         }
+        .trackingAddonConsent(trackingConsent)
     }
 
     private var header: some View {
@@ -228,10 +230,11 @@ struct FirstRunView: View {
         installing = url
         failed.remove(url)
         Task {
-            let result = await addons.install(url: url)
+            let result = await addons.install(url: url, consent: trackingConsent)
             installing = nil
             switch result {
             case .success: installed.insert(url)
+            case .failure(let error) where error is TrackingAddonConsent.Declined: break
             case .failure: failed.insert(url)
             }
         }

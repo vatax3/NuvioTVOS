@@ -155,6 +155,9 @@ metadata) and the marquee-on-focus card titles.
 - **Plugins** — local JS scrapers in JavaScriptCore, matching the Android runtime's `getStreams`
   contract and injected globals, with a Swift HTML parser and CSS selector engine standing in for
   jsoup's `cheerio` shim.
+- **Tracking addons** — Stremio addons that declare `player` or `library` are told what you
+  play, pause and stop, what enters or leaves your library and what you mark watched, as
+  stremio-core sends it; installing one asks for your consent first.
 - **Profiles** — separate library, progress, addons, collections and settings per profile, with
   optional PIN locking and restricted profiles.
 - **Collections** — user-made folders, editable from the Library and the detail screen.

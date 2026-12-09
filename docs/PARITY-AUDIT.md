@@ -56,7 +56,7 @@ platform refuses the upstream approach.
 | Main navigation | Adapted | Same destinations; sidebar focus behaviour is tvOS-native. |
 | Home layouts and hero ✻ | Partial | Classic/Grid/Modern, hero, catalog order, collections, focus-hold expansion, the classic focus gradient, and since 1.0.19 the Continue Watching toggle and the rating-visibility control. No inline focused trailers. |
 | Poster options dialog | Parity | Since 1.0.18 a long press on any poster offers library add/remove, watched/unwatched, removal from Continue Watching and the detail screen. Since 1.0.25 the watched row covers series too, walking every aired episode — specials and unaired excluded — with one remote call rather than one per episode. Since 1.0.30 the viewer's own Trakt lists are managed from it, and removing a title from Simkl asks first — that removal calls `sync/history/remove`, so it erases every episode marked watched there. Trakt's removal touches only the watchlist and is not warned about, which is narrower than upstream's generic warning and checked against our own writes. **None of it was reachable until 1.0.32** — see below. |
-| Addons | Parity | Install, enable, order, remove, rename and catalog configuration. An addon's own settings are reached by handing off its remote `configure` URL to a phone, which is what upstream's addon config server exists to avoid needing — see *Forced*. |
+| Addons | Parity | Install, enable, order, remove, rename and catalog configuration. An addon's own settings are reached by handing off its remote `configure` URL to a phone, which is what upstream's addon config server exists to avoid needing — see *Forced*. Since 1.0.77, Stremio tracking addons: `player` and `library` events, and consent before one is installed. |
 | Search | Parity for the Stremio surface | Debounced results, recent queries, cancellation, paginated See All. The private discovery service is unavailable. |
 | Discover | Parity for addon catalogs | Tail pagination, de-duplication, cancellation. |
 | Detail and metadata ✻ | Partial | Metadata, cast, companies, trailers, More like this, comments, parental guidance, and since 1.0.19 `videos[].rating` from addon metadata plus the rating-visibility rules including hide-until-watched. Since 1.0.27 the TMDB franchise-collection row and since 1.0.29 the episode-options overlay — which was the only route to marking a single episode watched without playing it, and there was none. The ratings tab's per-episode IMDb scores are declined: upstream reads them from its own service, whose address is a build secret (`SeriesGraphApi.kt`, `IMDB_RATINGS_API_BASE_URL`). |
@@ -1843,3 +1843,30 @@ Not measured on an Apple TV HD, where the memory saving matters most.
 Still open: tracking addons, viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), the
 accessibility audit, night mode, ambient mode, and the 428/403 User-Agent fallback for an
 addon-supplied browser agent.
+
+## Backlog: tracking addons (1.0.77)
+
+No upstream window was read; the marker stays at 1.2.0-beta.5. The item was first on the last
+"Still open" line. The key sweep at the marker found no key without a verdict: the 55 keys it
+prints are all on upstream's device-only list, which `SettingsBlob.swift:84` already mirrors, or
+belong to ambient mode (still open) or to the focused trailers (declined in
+`UPSTREAM-PARITY.md`). Night mode is still blocked: the bundled libavfilter still has `volume`
+and `aresample` and no compressor.
+
+| Upstream | Ours |
+|---|---|
+| **Player events** (868e6a4f0: `PlayerRuntimeControllerPlaybackEvents.kt`, `emitAddonPlayerEvent`) | **Ported.** `start` when playback runs (`PlayerView.swift:1163`), `pause` on the viewer's pause, `stop` once at every point that already ended our scrobbles: closing, the natural end and the next episode (`:1777`). After a seek, the current state is sent again 700 ms later (`:1270`). Same rule as upstream's, as a value (`AddonEvents.swift:132`): no pause before a start, no repeated action, stop only for a video that was started. Same gate on debrid placeholder clips, durations of 1 to 120,999 ms (`:27`). Adaptations: a seek is recognised as a jump in the reported position, because the seek happens inside the engine and nothing reports it to the screen. A pause caused by AirPods changing route is not reported, as for Simkl and MDBList, because the player resumes it on its own. |
+| **Library events** (`LibraryRepositoryImpl.kt`, `withAddonLibraryEvent`) | **Ported.** `libraryAdd` / `libraryRemove` from the three places the viewer toggles the library: the detail page (`MetaDetailsView.swift:520`) and the poster menu, both directly and after the Simkl warning (`PosterOptions.swift:311`, `:424`). Each of these flips the membership, so upstream's before-and-after comparison always finds a change here. |
+| **Watched and unwatched events** (`WatchProgressRepositoryImpl.kt`: `markAsCompleted`, `markAsCompletedBatch`, `removeFromHistory`, `removeFromHistoryBatch`) | **Ported.** Manual marks only, from the title marker (`TitleWatchedMarker.swift:35`, `:79`), the episode menu (`EpisodeOptions.swift:291`) and the Continue Watching episode mark (`PosterOptions.swift:380`). A film is sent as the title, and episodes as `videoId` lists of up to 100 (`AddonEvents.swift:60`). As upstream does, anything already in the requested state is left out. The episode id falls back to `<series>:<season>:<episode>`. Adaptation: the type sent is the one on screen, where upstream looks it up in stored history; both are the addon's own type. Removing a title from Continue Watching and "Start from beginning" clear progress, not history, and send nothing, as upstream's `removeProgress` does. |
+| **Delivery** (`AddonEventDispatcher.kt`, 9c86bb0e0) | **Ported.** `<base>/<resource>/<type>/<id>/<extra>.json` with the base's query moved to the end, and Java `URLEncoder` encoding with `%20` (`AddonEvents.swift:72`). Recipients are matched by upstream's `supportsResource` rule (`:39`). Each addon gets its own ordered queue, so a slow one delays nobody else (`:217`). Each request is a GET with `Cache-Control: no-cache`, a 10-second timeout and the answer unread (`:251`). Adaptation: the caller passes in the profile's addon list, because the list here belongs to the profile; recipients are still chosen when the event is sent. |
+| **Consent on install** (`TrackingAddonConsentController.kt`, `TrackingAddonConsentDialog.kt`, `AddonManagerViewModel.kt`) | **Ported.** An addon declaring `player` or `library` is installed only after the box is ticked (`AddonStore.swift:267`, `TrackingAddonConsent.swift:28`, `TrackingAddonConsentDialog.swift:6`), on the three screens that install: the manager, the configurator and first run (`:107`). Cancelling leaves the typed URL in place and shows no message. A second request answers the first with no. Upstream's English text is used exactly. The account's own addon list installs without asking, as upstream's sync does. |
+| **Deep link and QR page consent** (`DeepLinkHandler.kt`; d1215e03e: `AddonWebPage.kt`, `AddonConfigServer.kt`) | **N/A**: we have no addon deep link and no QR addon page. Our QR hand-off only opens an addon's own configuration page. |
+| **External player stop** (`ExternalPlaybackTracker.kt`) | **N/A**: a tvOS hand-off returns no position (`ExternalPlayers.swift`), so there is nothing to report. |
+| **Media-server ids dropped** (`ServerItemRef.isServerId`) | **N/A**: we have no media servers. |
+
+Pinned by `Tests/BacklogTrackingAddonsTests.swift`, which reuses the literals from upstream's
+`AddonEventDispatcherTest.kt`. Not exercised against a live tracking addon, and the consent dialog
+was not opened in the simulator.
+
+Still open: viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), the accessibility audit,
+night mode, ambient mode, and the 428/403 User-Agent fallback for an addon-supplied browser agent.

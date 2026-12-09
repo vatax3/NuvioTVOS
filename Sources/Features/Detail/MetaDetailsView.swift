@@ -517,6 +517,9 @@ struct MetaDetailsView: View {
         let preview = meta.preview()
         library.toggleLibrary(preview)
         let added = library.isInLibrary(preview)
+        AddonEventDispatcher.shared.libraryMembership(
+            type: preview.rawType, id: preview.id, added: added, addons: addons.enabledAddons
+        )
         Task { await trackingWrites.library(preview, added: added, settings: settings) }
     }
 

@@ -1558,3 +1558,12 @@
 "calendar.new_season" = "Nouvelle saison";
 "calendar.aired" = "Diffusé";
 "calendar.airs" = "Diffusion";
+
+/* Tracking addons: consent before installing an addon that declares player or library (upstream 1.2.0-beta.5). */
+"addon_tracking_consent.title" = "Addon de suivi";
+"addon_tracking_consent.body" = "%@ est un addon de suivi. Nuvio lui enverra votre activité : ce que vous lancez, mettez en pause et arrêtez, avec la position de lecture, ce que vous ajoutez à votre bibliothèque ou en retirez, et ce que vous marquez comme vu ou non vu. Ces données quittent Nuvio et sont traitées par le développeur de l'addon et le service auquel il se connecte.";
+"addon_tracking_consent.checkbox" = "J'accepte de partager mon activité de visionnage et ma bibliothèque avec cet addon";
+"addon_tracking_consent.checked" = "Coché";
+"addon_tracking_consent.unchecked" = "Non coché";
+"addon_tracking_consent.cancel" = "Annuler";
+"addon_tracking_consent.install" = "Installer";

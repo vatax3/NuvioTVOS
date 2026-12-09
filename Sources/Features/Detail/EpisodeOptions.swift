@@ -287,6 +287,14 @@ struct EpisodeOptionsDialog: View {
     /// shape we already build. A season is nine or twenty calls, not four hundred.
     private func mark(_ targets: [SeriesEpisodeRef], watched: Bool) {
         guard !targets.isEmpty else { return }
+        let threshold = settings.watchedThreshold
+        AddonEventDispatcher.shared.episodesWatched(
+            type: meta.apiType, contentId: meta.id,
+            videoIds: targets
+                .filter { library.isWatched(videoId: $0.videoId, threshold: threshold) != watched }
+                .map { AddonEvents.episodeVideoId(contentId: meta.id, videoId: $0.videoId, season: $0.season, episode: $0.episode) },
+            watched: watched, addons: addons.enabledAddons
+        )
 
         for target in targets {
             if watched {

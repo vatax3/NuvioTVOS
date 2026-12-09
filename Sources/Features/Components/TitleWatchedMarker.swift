@@ -31,6 +31,15 @@ struct TitleWatchedMarker {
         )
         guard SeriesWatchedWalk.canWalk(episodes) else { return }
 
+        let marked = watched ? SeriesWatchedWalk.episodesToMark(in: episodes) : SeriesWatchedWalk.episodesToClear(in: episodes)
+        AddonEventDispatcher.shared.episodesWatched(
+            type: preview.rawType, contentId: preview.id,
+            videoIds: marked
+                .filter { library.isWatched(videoId: $0.videoId, threshold: settings.watchedThreshold) != watched }
+                .map { AddonEvents.episodeVideoId(contentId: preview.id, videoId: $0.videoId, season: $0.season, episode: $0.episode) },
+            watched: watched, addons: addons.enabledAddons
+        )
+
         if watched {
             for episode in SeriesWatchedWalk.episodesToMark(in: episodes) {
                 // Nothing here has a measured runtime, and the store only ever compares a
@@ -67,6 +76,11 @@ struct TitleWatchedMarker {
 
 
     func markMovie(_ preview: MetaPreview, watched: Bool) {
+        AddonEventDispatcher.shared.titleWatched(
+            type: preview.rawType, id: preview.id, watched: watched,
+            wasWatched: library.isWatched(videoId: preview.id, threshold: settings.watchedThreshold),
+            addons: addons.enabledAddons
+        )
         if watched {
             // A film with no resume point has no measured runtime here, so the local record is
             // written against whatever the addon published — the store only compares a fraction.

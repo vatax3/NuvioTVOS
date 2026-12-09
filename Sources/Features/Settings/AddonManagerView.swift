@@ -10,6 +10,7 @@ struct AddonManagerView: View {
     @State private var message: String?
     @State private var messageIsError = false
     @State private var configuring: Addon?
+    @State private var trackingConsent = TrackingAddonConsent()
     /// The addon a trash press asked to remove, waiting for the viewer to confirm. Upstream has
     /// always asked; one press here removed the addon and its catalogues straight away.
     @State private var pendingRemoval: InstalledAddon?
@@ -46,6 +47,7 @@ struct AddonManagerView: View {
             .scrollClipDisabled()
         }
         .task { await addons.refreshAll() }
+        .trackingAddonConsent(trackingConsent)
         .sheet(item: $configuring) { addon in
             AddonConfiguratorView(addon: addon)
         }
@@ -154,11 +156,14 @@ struct AddonManagerView: View {
         isInstalling = true
         defer { isInstalling = false }
 
-        switch await addons.install(url: trimmed) {
+        switch await addons.install(url: trimmed, consent: trackingConsent) {
         case .success(let addon):
             message = "Installed \(addon.displayName) v\(addon.version)."
             messageIsError = false
             urlInput = ""
+        // Cancelled at the consent question: the typed URL stays, and there is nothing to say.
+        case .failure(let error) where error is TrackingAddonConsent.Declined:
+            break
         case .failure(let error):
             message = error.localizedDescription
             messageIsError = true

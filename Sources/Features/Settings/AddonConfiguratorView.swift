@@ -17,6 +17,7 @@ struct AddonConfiguratorView: View {
     @State private var configuredUrl = ""
     @State private var status: String?
     @State private var isInstalling = false
+    @State private var trackingConsent = TrackingAddonConsent()
 
     private var configureUrl: String {
         // `/configure` sits next to `/manifest.json` on every configurable addon.
@@ -80,6 +81,7 @@ struct AddonConfiguratorView: View {
             }
             .scrollClipDisabled()
         }
+        .trackingAddonConsent(trackingConsent)
     }
 
     @ViewBuilder
@@ -104,10 +106,12 @@ struct AddonConfiguratorView: View {
         status = nil
         Task {
             defer { isInstalling = false }
-            switch await addons.install(url: trimmed) {
+            switch await addons.install(url: trimmed, consent: trackingConsent) {
             case .success(let installed):
                 status = "Installed \(installed.displayName)."
                 configuredUrl = ""
+            case .failure(let error) where error is TrackingAddonConsent.Declined:
+                break
             case .failure(let error):
                 status = error.localizedDescription
             }

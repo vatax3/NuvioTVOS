@@ -308,6 +308,9 @@ struct PosterOptionsDialog: View {
             }
             library.toggleLibrary(preview)
             let added = library.isInLibrary(preview)
+            AddonEventDispatcher.shared.libraryMembership(
+                type: preview.rawType, id: preview.id, added: added, addons: addons.enabledAddons
+            )
             Task { await tracking.library(preview, added: added, settings: settings) }
 
         case .markWatched, .markUnwatched:
@@ -373,6 +376,15 @@ struct PosterOptionsDialog: View {
     /// Marks the one episode a Continue Watching card stands for, locally and on the tracking
     /// service, the same write the episode list makes.
     private func markEpisode(_ episode: PosterOptionsRequest.Episode) async {
+        if !library.isWatched(videoId: episode.videoId, threshold: settings.watchedThreshold) {
+            AddonEventDispatcher.shared.episodesWatched(
+                type: preview.rawType, contentId: preview.id,
+                videoIds: [AddonEvents.episodeVideoId(
+                    contentId: preview.id, videoId: episode.videoId, season: episode.season, episode: episode.episode
+                )],
+                watched: true, addons: addons.enabledAddons
+            )
+        }
         let duration = library.progress(forVideoId: episode.videoId)?.durationSeconds ?? 1
         library.markWatched(
             contentId: preview.id,
@@ -409,6 +421,9 @@ struct PosterOptionsDialog: View {
         pendingRemoval = nil
         library.toggleLibrary(preview)
         let added = library.isInLibrary(preview)
+        AddonEventDispatcher.shared.libraryMembership(
+            type: preview.rawType, id: preview.id, added: added, addons: addons.enabledAddons
+        )
         Task { await tracking.library(preview, added: added, settings: settings) }
         onDismiss()
     }
