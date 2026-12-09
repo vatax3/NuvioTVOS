@@ -290,13 +290,19 @@ struct TrackingSettingsContent: View {
                         : nil,
                     systemImage: "clock.arrow.circlepath",
                     options: TrackingSources.availableWatchProgressSources(connected: connectedProviders),
-                    selection: $tracking.watchProgressSource
+                    selection: Binding(
+                        get: { tracking.watchProgressSource },
+                        set: { tracking.selectWatchProgressSource($0) }
+                    )
                 )
                 SettingsOptionRow(
                     title: L10n.text("settings.integrations.library", fallback: "Library"),
                     systemImage: "bookmark",
                     options: TrackingSources.availableLibrarySourceModes(connected: connectedProviders),
-                    selection: $tracking.librarySourceMode
+                    selection: Binding(
+                        get: { tracking.librarySourceMode },
+                        set: { tracking.selectLibrarySourceMode($0) }
+                    )
                 )
                 SettingsOptionRow(
                     title: L10n.text("settings.integrations.more_like_this", fallback: "More like this"),
@@ -339,6 +345,9 @@ struct TrackingSettingsContent: View {
                 .opacity(tracking.traktClientId.isEmpty ? NuvioTheme.effects.disabledAlpha : 1)
             }
         }
+        // Upstream reconciles from its tracking settings view model, as each sign-in or sign-out
+        // changes the connected accounts (`TrackingSettingsViewModel.kt`).
+        .task(id: connectedProviders) { tracking.reconcileSources(connected: connectedProviders) }
         .onDisappear {
             authTask?.cancel()
             simklTask?.cancel()
@@ -498,6 +507,11 @@ struct TmdbSettingsCard: View {
                         placeholder: L10n.text("settings.integrations.tmdb_key_hint", fallback: "TMDB v3 API key"),
                         masked: true,
                         text: $tmdb.apiKey
+                    )
+                    SettingsToggle(
+                        title: L10n.text("settings.integrations.tmdb_modern_home", fallback: "Enable on Modern Home"),
+                        subtitle: L10n.text("settings.integrations.tmdb_modern_home_sub", fallback: "Also apply TMDB enrichment to the Modern Home hero"),
+                        isOn: $tmdb.modernHomeEnabled
                     )
                     SettingsTextFieldRow(
                         title: L10n.text("settings.integrations.language", fallback: "Language"),

@@ -646,6 +646,8 @@
 "settings.integrations.mdblist_rating_order_sub" = "The first three enabled and available ratings are shown on the hero.";
 "settings.integrations.tmdb_collections" = "Collections";
 "settings.integrations.tmdb_collections_sub" = "TMDB movie collections in release order";
+"settings.integrations.tmdb_modern_home" = "Enable on Modern Home";
+"settings.integrations.tmdb_modern_home_sub" = "Also apply TMDB enrichment to the Modern Home hero";
 "settings.integrations.continue_watching" = "Continue Watching";
 "settings.integrations.drop_older_than" = "Drop items older than";
 "settings.integrations.next_up_furthest" = "Next up from furthest episode";
@@ -1307,7 +1309,8 @@
 "option.cw_sort.streaming_desc" = "Released items first, upcoming at the end";
 "option.cw_sort.split_upcoming" = "Separate Upcoming Row";
 "option.cw_sort.split_upcoming_desc" = "Move unaired episodes to a separate Upcoming row";
-"option.this_device" = "This device";
+"option.nuvio_sync" = "Nuvio Sync";
+"option.nuvio_library" = "Nuvio Library";
 "option.trakt_collection" = "Trakt collection";
 "option.simkl_list" = "Simkl list";
 "option.addon_catalog" = "Addon catalog";

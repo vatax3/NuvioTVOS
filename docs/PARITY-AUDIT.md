@@ -1800,3 +1800,26 @@ Still open: tracking addons, viewer ratings, media servers (Jellyfin, Emby, Plex
 downsampling, the accessibility audit, night mode, ambient mode, the 428/403 User-Agent fallback
 for an addon-supplied browser agent, and TMDB enrichment on Modern Home (`tmdb_modern_home_enabled`,
 off by default upstream; found by this sweep and not yet scoped).
+
+## Backlog: tracking sources, TMDB on the Home hero (1.0.75)
+
+No upstream window was read; the marker stays at 1.2.0-beta.5. The second item was on the last
+"Still open" line. The key sweep found the first: `remembered_watch_progress_source` and
+`remembered_library_source_mode` had no verdict, and reading why led to the values of the two
+keys we do name. Of the sweep's other unverdicted keys, `debrid_stream_badge_rules` is upstream's
+legacy migration key (`StreamBadgeSettingsDataStore.kt`, read once and removed), so **N/A**: ours
+was always `stream_badge_rules`. `addon_setup_skipped`, `compose_highlighter_enabled`,
+`memory_only_vertical_scroll`, `scraper_settings` and `playback_issue_reports_enabled` are
+first-run, Compose debug and scrolling, DEX plugin and diagnostics-backend keys, also **N/A**.
+
+| Upstream | Ours |
+|---|---|
+| **`watch_progress_source` values** (`TraktSettingsDataStore.kt`: `TRAKT, SIMKL, MDBLIST, NUVIO_SYNC`, an unknown value read as `TRAKT`) | **A defect, the costliest kind: one key, different values.** We stored `LOCAL`, a name their enum lacks, so choosing it here switched the Android app to Trakt. Now `NUVIO_SYNC` (`SettingsModels.swift:577`), with a stored `LOCAL` migrated without stamping the settings newer (`IntegrationSettingsStores.swift:157`) and one pushed by an older build still read as Nuvio (`:173`). `library_source_mode` already used their names (`LOCAL, TRAKT, SIMKL, MDBLIST`, `LibraryModels.kt`). The labels are theirs, Nuvio Sync and Nuvio Library (`SettingsModels.swift:598`), in place of our "This device". |
+| **Source defaults** (`DEFAULT_WATCH_PROGRESS_SOURCE`, `DEFAULT_LIBRARY_SOURCE_MODE`, both `TRAKT`) | **A defect.** Ours defaulted to the fallback itself, so a viewer signed into Trakt who never chose read Trakt on Android and Nuvio here. Both default to Trakt now (`IntegrationSettingsStores.swift:173`, `:182`); `TrackingSources` already resolved an unconnected account to the fallback. |
+| **Remembered sources** (`TrackingSourceController.kt`: `reconcileConnectedProviders`, `selectWatchProgressSource`, `selectLibrarySourceMode`) | **Ported exactly, at the user's choice.** A source whose account is not connected is rewritten to the fallback and remembered; reconnecting restores it, but only over the fallback; a choice made by hand forgets it (`IntegrationSettingsStores.swift:189`, `:201`, `:215`). Run as theirs is, from the tracking settings while they are open, on every change of the connected accounts (`IntegrationsSettingsContent.swift:350`); the pickers choose through it (`:295`). Their `TrackingSourceMemoryTest` cases are ported. Known and accepted: sign-ins are per device, so a device without Trakt rewrites a Trakt choice made on another to the fallback for every device until that one restores it, as between two Android devices. Our readers had kept the choice and resolved it at read time, which pushed nothing; the user chose upstream's bytes over that. |
+| **TMDB enrichment of the Home hero** (`tmdb_modern_home_enabled`; `onItemFocusPipeline`, `updateCatalogItemWithTmdb`, `HomeViewModelPresentationPipeline.kt`) | **Ported**, and the switch was the small half: our Home had no TMDB enrichment in any layout. The title on the hero is fetched 220 ms after focus settles (`HomeHeroEnrichment.swift:16`, `:66`, run from `HomeView.swift:45`) whenever TMDB is on, on Modern only with *Enable on Modern Home*, and only when artwork, basic info or details is on (`HomeHeroEnrichment.swift:19`). Their merge (`:28`): backdrop and logo, description and genres, runtime, age rating and status, and the localised title on Modern only, never the poster. The client now carries the localised title and status (`IntegrationClients.swift:307`, `:313`). Off by default (`IntegrationSettingsStores.swift:507`), with the switch in TMDB settings (`IntegrationsSettingsContent.swift:512`). Switching it off shows the catalogue's fields at once (`HomeViewModel.swift:110`). Adaptations: only the hero title is enriched, because our rows draw none of these fields and our Grid has no hero; titles are found by IMDb id, as the detail page finds them, where upstream also resolves `tmdb:` ids; the runtime is written with `RuntimeFormat`. **Unverified on hardware with a TMDB key**: the merge and the gate are covered by tests. |
+
+Still open: tracking addons, viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), image
+downsampling, the accessibility audit, night mode, ambient mode, and the 428/403 User-Agent fallback
+for an addon-supplied browser agent.
+

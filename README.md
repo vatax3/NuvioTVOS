@@ -135,7 +135,7 @@ metadata) and the marquee-on-focus card titles.
   and VIP accounts) and MDBList
   (device-code OAuth, watchlist and static lists, resume points, watched marks and scrobbling).
 - **Metadata** — TMDB enrichment (artwork, logos, cast, certifications, recommendations, networks,
-  studios), MDBList aggregated ratings in the viewer's order, on the detail page and optionally the
+  studios) on the detail page and the Home hero, MDBList aggregated ratings in the viewer's order, on the detail page and optionally the
   Home hero — from a pasted API key, or from a connected account when there is none — and intro, recap and outro segments from IntroDB, AniSkip and Anime-Skip,
   for IMDb, MAL and Kitsu ids.
 - **Artwork** — optionally fetched from a URL of your own instead of each addon's, for a

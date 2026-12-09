@@ -570,14 +570,17 @@ enum SettingsUIStyle: String, SettingsOption {
 
 // MARK: - Tracking
 
+/// Upstream's `WatchProgressSource` (`TraktSettingsDataStore.kt`): the Nuvio account's own progress
+/// is `NUVIO_SYNC`. Until 1.0.75 it was stored here as `LOCAL`, a name their enum does not have and
+/// reads as `TRAKT`, so choosing it here switched the Android app to Trakt.
 enum WatchProgressSource: String, SettingsOption {
-    case local = "LOCAL"
+    case local = "NUVIO_SYNC"
     case trakt = "TRAKT"
     case simkl = "SIMKL"
     case mdblist = "MDBLIST"
     var displayName: String {
         switch self {
-        case .local: return L10n.text("option.this_device", fallback: "This device")
+        case .local: return L10n.text("option.nuvio_sync", fallback: "Nuvio Sync")
         case .trakt: return "Trakt"
         case .simkl: return "Simkl"
         case .mdblist: return "MDBList"
@@ -592,7 +595,7 @@ enum LibrarySourceMode: String, SettingsOption {
     case mdblist = "MDBLIST"
     var displayName: String {
         switch self {
-        case .local: return L10n.text("option.this_device", fallback: "This device")
+        case .local: return L10n.text("option.nuvio_library", fallback: "Nuvio Library")
         case .trakt: return L10n.text("option.trakt_collection", fallback: "Trakt collection")
         case .simkl: return L10n.text("option.simkl_list", fallback: "Simkl list")
         case .mdblist: return L10n.text("option.mdblist_list", fallback: "MDBList list")

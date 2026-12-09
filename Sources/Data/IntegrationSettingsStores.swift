@@ -148,7 +148,16 @@ final class DebridSettingsStore: PreferenceStore {
 @Observable
 @MainActor
 final class TrackingSettingsStore: PreferenceStore {
-    init() { super.init(namespace: "tracking") }
+    init(defaults: UserDefaults = .standard) {
+        super.init(namespace: "tracking", defaults: defaults)
+        migrateLocalProgressSource()
+    }
+
+    /// `LOCAL` was this app's name for upstream's `NUVIO_SYNC` until 1.0.75.
+    private func migrateLocalProgressSource() {
+        guard storedValue("watch_progress_source") as? String == "LOCAL" else { return }
+        migrating { setOption("watch_progress_source", WatchProgressSource.local) }
+    }
 
     override var secureKeys: Set<String> {
         [
@@ -157,14 +166,84 @@ final class TrackingSettingsStore: PreferenceStore {
         ]
     }
 
+    /// The viewer's request, which `AppSettings.effectiveWatchProgressSource` resolves against the
+    /// accounts signed in here. Upstream's default is `TRAKT` for both sources, falling back to
+    /// Nuvio while Trakt is not connected; ours was the fallback itself until 1.0.75, so a viewer
+    /// who signed into Trakt and never chose read Trakt on Android and Nuvio here.
     var watchProgressSource: WatchProgressSource {
-        get { option("watch_progress_source", default: .local) }
+        get {
+            // A value pushed by a tvOS build older than 1.0.75, before the init migration runs again.
+            if storedValue("watch_progress_source") as? String == "LOCAL" { return .local }
+            return option("watch_progress_source", default: .trakt)
+        }
         set { setOption("watch_progress_source", newValue) }
     }
 
     var librarySourceMode: LibrarySourceMode {
-        get { option("library_source_mode", default: .local) }
+        get { option("library_source_mode", default: .trakt) }
         set { setOption("library_source_mode", newValue) }
+    }
+
+    /// `remembered_watch_progress_source` and `remembered_library_source_mode`: the account source
+    /// a disconnect replaced, restored when that account connects again.
+    var rememberedWatchProgressSource: WatchProgressSource? {
+        get { (storedValue("remembered_watch_progress_source") as? String).flatMap(WatchProgressSource.init(rawValue:)) }
+        set { if let newValue { setOption("remembered_watch_progress_source", newValue) } else { remove("remembered_watch_progress_source") } }
+    }
+
+    var rememberedLibrarySourceMode: LibrarySourceMode? {
+        get { (storedValue("remembered_library_source_mode") as? String).flatMap(LibrarySourceMode.init(rawValue:)) }
+        set { if let newValue { setOption("remembered_library_source_mode", newValue) } else { remove("remembered_library_source_mode") } }
+    }
+
+    /// Upstream's `TrackingSourceController.selectWatchProgressSource`: a choice made by hand
+    /// forgets the remembered one.
+    func selectWatchProgressSource(_ source: WatchProgressSource) {
+        if rememberedWatchProgressSource != nil { rememberedWatchProgressSource = nil }
+        if watchProgressSource != source { watchProgressSource = source }
+    }
+
+    func selectLibrarySourceMode(_ mode: LibrarySourceMode) {
+        if rememberedLibrarySourceMode != nil { rememberedLibrarySourceMode = nil }
+        if librarySourceMode != mode { librarySourceMode = mode }
+    }
+
+    /// Upstream's `reconcileConnectedProviders`, run as theirs is while the tracking settings are
+    /// on screen. A source whose account is not connected is replaced by the fallback and
+    /// remembered; a remembered source whose account is connected again is restored, but only
+    /// over the fallback, never over a choice made since.
+    func reconcileSources(connected: Set<TrackingProviderId>) {
+        let storedProgress = watchProgressSource
+        let storedLibrary = librarySourceMode
+        let rememberedProgress = rememberedWatchProgressSource
+        let rememberedLibrary = rememberedLibrarySourceMode
+
+        let requestedProgress = rememberedProgress.flatMap { remembered in
+            storedProgress == .local && remembered.providerId.map(connected.contains) == true ? remembered : nil
+        } ?? storedProgress
+        let requestedLibrary = rememberedLibrary.flatMap { remembered in
+            storedLibrary == .local && remembered.providerId.map(connected.contains) == true ? remembered : nil
+        } ?? storedLibrary
+
+        let effectiveProgress = TrackingSources.effectiveWatchProgressSource(requestedProgress, connected: connected)
+        let effectiveLibrary = TrackingSources.effectiveLibrarySourceMode(requestedLibrary, connected: connected)
+
+        if storedProgress != effectiveProgress {
+            if effectiveProgress == rememberedProgress {
+                rememberedWatchProgressSource = nil
+            } else if storedProgress.providerId != nil {
+                rememberedWatchProgressSource = storedProgress
+            }
+            watchProgressSource = effectiveProgress
+        }
+        if storedLibrary != effectiveLibrary {
+            if effectiveLibrary == rememberedLibrary {
+                rememberedLibrarySourceMode = nil
+            } else if storedLibrary.providerId != nil {
+                rememberedLibrarySourceMode = storedLibrary
+            }
+            librarySourceMode = effectiveLibrary
+        }
     }
 
     var moreLikeThisSource: MoreLikeThisSource {
@@ -421,6 +500,13 @@ final class TmdbSettingsStore: PreferenceStore {
     var useMoreLikeThis: Bool {
         get { bool("tmdb_use_more_like_this", default: true) }
         set { setBool("tmdb_use_more_like_this", newValue) }
+    }
+
+    /// `tmdb_modern_home_enabled`: TMDB enrichment of the Home hero in the Modern layout too.
+    /// Classic has it whenever TMDB is on; upstream keeps Modern out unless this is set.
+    var modernHomeEnabled: Bool {
+        get { bool("tmdb_modern_home_enabled", default: false) }
+        set { setBool("tmdb_modern_home_enabled", newValue) }
     }
 
     /// `tmdb_use_collections`: the franchise row on a film's detail page.

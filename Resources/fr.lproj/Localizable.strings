@@ -646,6 +646,8 @@
 "settings.integrations.mdblist_rating_order_sub" = "Les trois premières notes activées et disponibles s’affichent dans la vedette.";
 "settings.integrations.tmdb_collections" = "Collections";
 "settings.integrations.tmdb_collections_sub" = "Les sagas de films TMDB, par ordre de sortie";
+"settings.integrations.tmdb_modern_home" = "Activer sur l’accueil Moderne";
+"settings.integrations.tmdb_modern_home_sub" = "Appliquer aussi l’enrichissement TMDB à la vedette de l’accueil Moderne";
 "settings.integrations.continue_watching" = "Reprendre";
 "settings.integrations.drop_older_than" = "Retirer les éléments plus anciens que";
 "settings.integrations.next_up_furthest" = "Prochain épisode depuis le plus avancé";
@@ -1307,7 +1309,8 @@
 "option.cw_sort.streaming_desc" = "Les épisodes sortis d’abord, ceux à venir à la fin";
 "option.cw_sort.split_upcoming" = "Rangée « À venir » séparée";
 "option.cw_sort.split_upcoming_desc" = "Déplacer les épisodes pas encore sortis dans une rangée « À venir »";
-"option.this_device" = "Cet appareil";
+"option.nuvio_sync" = "Nuvio Sync";
+"option.nuvio_library" = "Bibliothèque Nuvio";
 "option.trakt_collection" = "Collection Trakt";
 "option.simkl_list" = "Liste Simkl";
 "option.addon_catalog" = "Catalogue d’extension";

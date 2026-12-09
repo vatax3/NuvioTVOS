@@ -40,8 +40,12 @@ struct HomeView: View {
         .task(id: addons.catalogSignature) {
             await model.load(addonStore: addons, presentation: settings.catalogPresentation)
         }
-        // Continue Watching from a tracking account rather than this device, when that is what
-        // the viewer asked for. A no-op on the local setting, which is the default.
+        // TMDB's fields for the title on the hero, when TMDB is on for this layout.
+        .task(id: model.heroEnrichmentKey(settings: settings) ?? "off") {
+            await model.enrichHero(settings: settings)
+        }
+        // Continue Watching from a tracking account rather than the Nuvio account, when that is
+        // what the viewer asked for and it is connected. A no-op otherwise.
         .task(id: settings.effectiveWatchProgressSource) {
             await remoteProgress.refreshIfNeeded(settings: settings, library: library, addons: addons)
             // Upstream's rewatch runs, read from the account (`SimklAccountStore`); a no-op while

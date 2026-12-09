@@ -95,8 +95,23 @@ final class HomeViewModel {
         return preferred.isEmpty ? rows : preferred
     }
 
-    var heroItem: MetaPreview? {
+    /// The title on the hero as its catalogue gave it.
+    var baseHeroItem: MetaPreview? {
         focusedItem ?? heroRows.first(where: { !$0.items.isEmpty })?.items.first
+    }
+
+    /// TMDB's version of each hero title, keyed by what the enrichment depended on
+    /// (`HomeHeroEnrichment`), and the key the current hero and settings ask for — `nil` while
+    /// the enrichment is off, so switching it off shows the catalogue's fields again at once.
+    var heroEnrichments: [String: MetaPreview] = [:]
+    var activeHeroEnrichmentKey: String?
+
+    /// The title on the hero, with TMDB's fields once they arrive.
+    var heroItem: MetaPreview? {
+        guard let base = baseHeroItem else { return nil }
+        guard let key = activeHeroEnrichmentKey, key.hasPrefix(base.rowKey + "|"),
+              let enriched = heroEnrichments[key] else { return base }
+        return enriched
     }
 
     /// Catalogs backing the Modern hero carousel when nothing is focused yet.

@@ -242,6 +242,9 @@ actor TMDBClient {
         var poster: String?
         var logo: String?
         var overview: String?
+        /// The title in the TMDB language, for the Modern hero (upstream's `localizedTitle`).
+        var localizedTitle: String?
+        var status: String?
         var rating: Float?
         var runtimeMinutes: Int?
         var genres: [String] = []
@@ -301,11 +304,13 @@ actor TMDBClient {
 
         if options.useBasicInfo {
             enrichment.overview = details.overview?.nilIfBlank
+            enrichment.localizedTitle = (type == .series ? details.name : details.title)?.nilIfBlank
             enrichment.rating = details.vote_average.map { Float($0) }
             enrichment.genres = details.genres?.compactMap(\.name) ?? []
         }
         if options.useDetails {
             enrichment.runtimeMinutes = details.runtime ?? details.episode_run_time?.first
+            enrichment.status = details.status?.nilIfBlank
         }
         if options.useArtwork {
             enrichment.backdrop = details.backdrop_path.map { "\(Self.imageBase)/original\($0)" }
@@ -795,6 +800,9 @@ private struct TMDBPerson: Decodable {
 
 private struct TMDBDetails: Decodable {
     let overview: String?
+    let title: String?
+    let name: String?
+    let status: String?
     let vote_average: Double?
     let runtime: Int?
     let episode_run_time: [Int]?
