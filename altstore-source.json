@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.75",
+          "buildVersion": "77",
+          "date": "2026-12-09",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Added\n- **TMDB on the Home hero**: with TMDB enabled, the title on the Home hero shows TMDB's backdrop, logo, description, genres, runtime, age rating and status. In the Modern layout this needs the new *Enable on Modern Home* setting (Settings → Integrations → TMDB), off by default as on Android TV; there the title is also shown in the TMDB language.\n\n### Changed\n- **Watch progress and Library sources default to Trakt**, as on Android TV. Without a connected Trakt account they use Nuvio Sync and the Nuvio Library, as before.\n- **Source names**: \"This device\" is now *Nuvio Sync* for watch progress and *Nuvio Library* for the library, the names used on Android TV.\n- **Signing out of the account behind a source** switches that source to Nuvio and remembers the choice; signing back in restores it. Choosing a source by hand clears the remembered one. This happens while the tracking settings are open, as on Android TV.\n\n### Fixed\n- Choosing Nuvio Sync for watch progress no longer switches the Android TV app to Trakt through account sync.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.75/Nuvio-1.0.75-tvOS-unsigned.ipa",
+          "size": 41905854,
+          "minOSVersion": "18.0",
+          "sha256": "78c40b42f539d720e9ed70eb0cfc797951f9b79c9073be53f71153de0de0a9ea"
+        },
+        {
           "version": "1.0.74",
           "buildVersion": "76",
           "date": "2026-12-09",
@@ -666,11 +676,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.74",
+      "version": "1.0.75",
       "versionDate": "2026-12-09",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Added\n- **MDBList ratings on the Home hero**: a new setting (Settings → Integrations → MDBList → Use Ratings on Hero) shows the first three enabled ratings in the hero in place of the IMDb score. Off by default.\n- **Rating order**: MDBList ratings can be reordered in the same settings, and the details page and the hero follow that order. The order is synced with the Android TV app.\n- **Collections switch** in TMDB settings, to hide the franchise row on a film's details page.\n\n### Changed\n- **Default rating order** is now IMDb, Trakt, TMDB, Rotten Tomatoes, Audience, Letterboxd, Metacritic, MyAnimeList, as on Android TV.\n- **Trakt, Letterboxd and MyAnimeList ratings** are shown by default, as on Android TV.\n- **Rating numbers** are formatted as on Android TV: IMDb, TMDB and Letterboxd always with one decimal, other sources as whole numbers when they are whole.\n\n### Fixed\n- Turning off the franchise row or changing the rating order on Android TV is now respected here through account sync.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.74/Nuvio-1.0.74-tvOS-unsigned.ipa",
-      "size": 41895542,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.5](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.5).\n\n### Added\n- **TMDB on the Home hero**: with TMDB enabled, the title on the Home hero shows TMDB's backdrop, logo, description, genres, runtime, age rating and status. In the Modern layout this needs the new *Enable on Modern Home* setting (Settings → Integrations → TMDB), off by default as on Android TV; there the title is also shown in the TMDB language.\n\n### Changed\n- **Watch progress and Library sources default to Trakt**, as on Android TV. Without a connected Trakt account they use Nuvio Sync and the Nuvio Library, as before.\n- **Source names**: \"This device\" is now *Nuvio Sync* for watch progress and *Nuvio Library* for the library, the names used on Android TV.\n- **Signing out of the account behind a source** switches that source to Nuvio and remembers the choice; signing back in restores it. Choosing a source by hand clears the remembered one. This happens while the tracking settings are open, as on Android TV.\n\n### Fixed\n- Choosing Nuvio Sync for watch progress no longer switches the Android TV app to Trakt through account sync.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.75/Nuvio-1.0.75-tvOS-unsigned.ipa",
+      "size": 41905854,
       "minOSVersion": "18.0"
     }
   ],
