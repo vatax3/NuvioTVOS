@@ -183,10 +183,9 @@ enum SettingsBlob {
     /// Read here as `Double`, declared upstream as an integer of the same meaning.
     static let localDoubleKeys: Set<String> = ["subtitle_hdr_brightness", "subtitle_outline_width"]
 
-    /// Read here as `Int`, declared upstream as a float of the same meaning.
-    static let localIntKeys: Set<String> = [
-        "next_episode_threshold_percent_v2", "next_episode_threshold_minutes_before_end_v2"
-    ]
+    /// Read here as `Int`, declared upstream as a float of the same meaning. Empty since 1.0.78:
+    /// the next-episode thresholds were the two entries, and now share upstream's floats.
+    static let localIntKeys: Set<String> = []
 
     /// Same meaning, other units: read here as `Double` in ours, carried as an `Int` in theirs.
     /// See `UpstreamSubtitleUnits`. The `ass_` keys share the regular style's units.

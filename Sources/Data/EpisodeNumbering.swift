@@ -50,6 +50,27 @@ final class EpisodeNumbering {
         return (mapped.season, mapped.episode)
     }
 
+    /// The numbers for a **write** to Trakt's history: upstream's `resolveTraktEpisode`
+    /// (1.2.0-beta.7, 7ab44b738). Nil when either episode list could not be read or the episode
+    /// has no counterpart on Trakt — then nothing should be written, because the addon's own
+    /// numbers mark another episode for anime, which is what `traktNumbers` falls back to for a
+    /// scrobble. The numbers stand unchanged when both sides number the season the same way.
+    func traktWriteNumbers(
+        season: Int, episode: Int, videoId: String?, title: String? = nil,
+        imdbId: String, source: Source, clientId: String, token: String
+    ) async -> (season: Int, episode: Int)? {
+        let addon = await addonEpisodes(source)
+        guard !addon.isEmpty else { return nil }
+        let trakt = await traktEpisodes(imdbId: imdbId, clientId: clientId, token: token)
+        guard !trakt.isEmpty else { return nil }
+        if EpisodeRemap.hasSameSeasonStructure(addon, trakt) { return (season, episode) }
+        guard let mapped = EpisodeRemap.remap(
+            season: season, episode: episode, videoId: videoId, title: title,
+            preferSameNumber: true, from: addon, to: trakt
+        ) else { return nil }
+        return (mapped.season, mapped.episode)
+    }
+
     /// The addon's episode for one Trakt reports, or nil when the addon has that exact episode
     /// (or nothing can be matched) and the number stands.
     func addonEpisode(

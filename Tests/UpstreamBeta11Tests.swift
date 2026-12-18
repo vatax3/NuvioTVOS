@@ -117,7 +117,7 @@ final class SettingsBlobContractTests: XCTestCase {
             "skip_intro_enabled":{"type":"boolean","value":false},
             "subtitle_text_color":{"type":"int","value":-256},
             "subtitle_outline_width":{"type":"int","value":3},
-            "next_episode_threshold_minutes_before_end_v2":{"type":"float","value":2.0},
+            "next_episode_threshold_minutes_before_end_v2":{"type":"float","value":2.5},
             "audio_amplification_db":{"type":"int","value":6}
           },
           "experience_settings":{"mode":{"type":"string","value":"ESSENTIAL"}},
@@ -133,7 +133,8 @@ final class SettingsBlobContractTests: XCTestCase {
         XCTAssertEqual(player.set["skip_intro_enabled"], .bool(false))
         XCTAssertEqual(player.set["subtitle_text_color"], .string("#FFFFFF00"))
         XCTAssertEqual(player.set["subtitle_outline_width"], .double(3))
-        XCTAssertEqual(player.set["next_episode_threshold_minutes_before_end_v2"], .int(2))
+        // A half step survives: the value is a float on both sides since 1.0.78.
+        XCTAssertEqual(player.set["next_episode_threshold_minutes_before_end_v2"], .double(2.5))
         XCTAssertEqual(player.set["group_streams_by_repository"], .bool(true))
         // Device-local upstream and kept so here; and the plugin list never comes through.
         XCTAssertNil(player.set["audio_amplification_db"])

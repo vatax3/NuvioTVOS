@@ -1,4 +1,5 @@
 import CoreText
+import CryptoKit
 import Foundation
 import Observation
 import SwiftUI
@@ -7,6 +8,9 @@ import SwiftUI
 struct SubtitleFont: Codable, Hashable, Identifiable {
     var id: String
     var name: String
+    /// The random ids this font had before ids came from its bytes (upstream 123a1f77a), so a
+    /// choice saved under one still finds it. Optional, as their `legacyIds` defaults to empty.
+    var legacyIds: [String]? = nil
 }
 
 /// Upstream's `SubtitleFonts`: three built-in faces and the ones imported from a phone.
@@ -16,6 +20,26 @@ enum SubtitleFonts {
     static let monoId = "mono"
     static let builtIn = [defaultId, serifId, monoId]
     static let maxBytes = 10 * 1024 * 1024
+
+    /// Upstream's `contentId`: the same file has the same id on every device — a version-8 UUID
+    /// from the file's SHA-256, so a synced choice names a font the other device can have.
+    /// Random ids made it name a file no other device had, and the font fell back to the default.
+    static func contentId(_ data: Data) -> String {
+        var bytes = Array(SHA256.hash(data: data))
+        bytes[6] = (bytes[6] & 0x0f) | 0x80
+        bytes[8] = (bytes[8] & 0x3f) | 0x80
+        let uuid = UUID(uuid: (
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+        ))
+        return "custom-\(uuid.uuidString.lowercased())"
+    }
+
+    /// `isContentId`: version 8 in the UUID's version digit.
+    static func isContentId(_ id: String) -> Bool {
+        let index = id.index(id.startIndex, offsetBy: "custom-".count + 14, limitedBy: id.endIndex)
+        return index.map { $0 < id.endIndex && id[$0] == "8" } ?? false
+    }
 
     static func isCustom(_ id: String) -> Bool {
         id.wholeMatch(of: /custom-[a-f0-9-]{36}/) != nil
@@ -78,7 +102,38 @@ final class SubtitleFontStore {
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("subtitle-fonts", isDirectory: true)
         self.directory = base
-        fonts = readIndex().filter { register($0.id) != nil }
+        fonts = migrateLegacyIds(readIndex()).filter { register($0.id) != nil }
+    }
+
+    /// `currentId`: an id saved before ids came from the file, mapped to the one the font has now.
+    func currentId(_ id: String) -> String {
+        fonts.first { $0.legacyIds?.contains(id) == true }?.id ?? id
+    }
+
+    /// `migrateLegacyIds`: each font imported under a random id moves to its content id, keeping
+    /// the old one so the saved choice follows it.
+    private func migrateLegacyIds(_ list: [SubtitleFont]) -> [SubtitleFont] {
+        guard !list.allSatisfy({ SubtitleFonts.isContentId($0.id) }) else { return list }
+        var migrated: [SubtitleFont] = []
+        for font in list {
+            guard !SubtitleFonts.isContentId(font.id) else { migrated.append(font); continue }
+            guard let data = try? Data(contentsOf: file(font.id)) else { return list }
+            let id = SubtitleFonts.contentId(data)
+            if id != font.id {
+                guard (try? data.write(to: file(id), options: .atomic)) != nil else { return list }
+                try? FileManager.default.removeItem(at: file(font.id))
+            }
+            var moved = SubtitleFont(id: id, name: font.name, legacyIds: (font.legacyIds ?? []) + [font.id])
+            if let index = migrated.firstIndex(where: { $0.id == id }) {
+                moved.legacyIds = (migrated[index].legacyIds ?? []) + (moved.legacyIds ?? [])
+                migrated[index] = moved
+            } else {
+                migrated.append(moved)
+            }
+        }
+        fonts = migrated
+        try? writeIndex()
+        return migrated
     }
 
     func family(for id: String) -> String? {
@@ -92,12 +147,11 @@ final class SubtitleFontStore {
         guard SubtitleFonts.isSupported(fileName: fileName, data: data) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        if let existing = fonts.first(where: { (try? Data(contentsOf: file($0.id))) == data }) {
-            return existing
-        }
+        let id = SubtitleFonts.contentId(data)
+        if let existing = fonts.first(where: { $0.id == id }) { return existing }
         let base = (fileName as NSString).deletingPathExtension.trimmingCharacters(in: .whitespaces)
         let name = String((base.isEmpty ? fileName : base).prefix(80))
-        let font = SubtitleFont(id: "custom-\(UUID().uuidString.lowercased())", name: name)
+        let font = SubtitleFont(id: id, name: name)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try data.write(to: file(font.id), options: .atomic)
         guard register(font.id) != nil else {

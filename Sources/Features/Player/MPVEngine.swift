@@ -99,6 +99,7 @@ final class MPVEngine {
         headers: [String: String],
         clearKeys: String? = nil,
         startAt: Double,
+        startFraction: Double? = nil,
         verboseLogging: Bool,
         hardwareDecoding: MpvHardwareDecodeMode = .hardwareCopy,
         audioOutput: MpvAudioOutput = .automatic,
@@ -246,6 +247,10 @@ final class MPVEngine {
         }
         if startAt > 1 {
             setOption("start", String(format: "%.3f", startAt))
+        } else if let startFraction, startFraction > 0, startFraction < 1 {
+            // mpv's relative start: a share of the file's own duration, resolved before the
+            // first frame. See `WatchProgress.percentOnly`.
+            setOption("start", String(format: "%.4f%%", startFraction * 100))
         }
 
         // mpv's own diagnostics. Errors always; the whole stream when verbose logging is on.

@@ -554,7 +554,7 @@
 "settings.playback.autoplay_next" = "Auto-play next episode";
 "settings.playback.trigger_on" = "Trigger on";
 "settings.playback.percentage_watched" = "Percentage watched";
-"settings.playback.percentage_watched_sub" = "Also the point a video counts as finished";
+"settings.playback.threshold_fallback_sub" = "Used when the episode has no outro timestamp";
 "settings.playback.minutes_before_end" = "Minutes before end";
 "settings.playback.keep_same_release" = "Keep the same release";
 "settings.playback.keep_same_release_sub" = "Play the next episode from the source you were already watching";
@@ -1567,3 +1567,24 @@
 "addon_tracking_consent.unchecked" = "Not checked";
 "addon_tracking_consent.cancel" = "Cancel";
 "addon_tracking_consent.install" = "Install";
+
+/* Library statuses, library badge, premieres and calendar (upstream 1.2.0-beta.6 to beta.8) */
+"card.percent_watched" = "%@%% watched";
+"library.status" = "Status";
+"library.status.all" = "All";
+"library.status.completed" = "Completed";
+"library.status.dropped" = "Dropped";
+"library.status.on_hold" = "On Hold";
+"library.status.plan_to_watch" = "Plan to Watch";
+"library.status.watching" = "Watching";
+"library_status.title" = "Library status";
+"poster_options.library_status" = "Library status…";
+"poster_options.library_status_current" = "Library status: %@";
+"settings.layout.hide_calendar" = "Hide Calendar";
+"settings.layout.hide_calendar_sub" = "Remove Calendar from the menu";
+"settings.layout.library_badge" = "Show “In Library” badge";
+"settings.layout.library_badge_sub" = "Mark posters of titles in your library with a bookmark badge";
+"settings.layout.premieres_in_cw" = "Show premieres in Continue Watching";
+"settings.layout.premieres_in_cw_sub" = "The first episode of library series you have not started, around its air date";
+"player.subtitles_off" = "Subtitles off";
+"player.subtitles_on" = "Subtitles on";

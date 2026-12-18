@@ -318,7 +318,7 @@ extension LocalScraperResult {
     ///     on the same provider and variant.
     ///   - scraperName: set only when `sourceName` is the repository, for the provider heading.
     func asStream(
-        sourceName: String, scraperId: String, scraperName: String? = nil, occurrence: Int
+        sourceName: String, scraperId: String, logo: String? = nil, scraperName: String? = nil, occurrence: Int
     ) -> Stream {
         // A direct URL or a magnet: `Stream.streamURL()` / `torrentMagnetURI()` already sort
         // that out, and `effectiveInfoHash` picks the hash up from the magnet when absent here.
@@ -341,7 +341,7 @@ extension LocalScraperResult {
                 proxyHeaders: headers.map { ProxyHeaders(request: $0) }
             ),
             addonName: sourceName,
-            addonLogo: nil,
+            addonLogo: logo?.nilIfBlank,
             quality: quality?.nilIfBlank,
             occurrence: occurrence,
             pluginSourceName: scraperName

@@ -24,6 +24,8 @@ struct LibraryView: View {
     }
 
     @State private var filter: Filter = .all
+    /// Upstream's local list tabs (1.2.0-beta.7, b8e04f28c): All, then one per status. Nil is All.
+    @State private var statusFilter: LibraryStatus?
     @FocusState private var focusedFilter: Filter?
 
     private var columns: [GridItem] { metrics.gridColumns() }
@@ -38,7 +40,9 @@ struct LibraryView: View {
     }
 
     private var savedItems: [MetaPreview] {
-        let items = library.library.sorted(by: settings.layout.librarySortOption).map(\.preview)
+        let items = library.library
+            .filter { statusFilter == nil || $0.effectiveStatus == statusFilter }
+            .sorted(by: settings.layout.librarySortOption).map(\.preview)
         switch filter {
         case .all, .continueWatching, .collections: return items
         case .movies: return items.filter { $0.type == .movie }
@@ -78,6 +82,23 @@ struct LibraryView: View {
                     }
                 }
 
+                if showsStatusFilter {
+                    ChipRow(title: L10n.text("library.status", fallback: "Status")) {
+                        NuvioChip(
+                            label: L10n.text("library.status.all", fallback: "All"),
+                            isSelected: statusFilter == nil,
+                            action: { statusFilter = nil }
+                        )
+                        ForEach(LibraryStatus.allCases) { status in
+                            NuvioChip(
+                                label: status.title,
+                                isSelected: statusFilter == status,
+                                action: { statusFilter = status }
+                            )
+                        }
+                    }
+                }
+
                 CloudLibrarySection()
 
                 content
@@ -96,6 +117,12 @@ struct LibraryView: View {
         }
     }
 
+    /// The statuses belong to the Nuvio library; a tracker's library has its own lists.
+    private var showsStatusFilter: Bool {
+        settings.effectiveLibrarySourceMode == .local
+            && [.all, .movies, .series].contains(filter)
+    }
+
     @ViewBuilder
     private var content: some View {
         if filter == .continueWatching {
@@ -111,7 +138,7 @@ struct LibraryView: View {
                     style: settings.layout.continueWatchingCardStyle,
                     onSelect: { entry in
                         switch library.selectionTarget(for: entry, action: settings.layout.continueWatchingClickAction) {
-                        case .details(let preview): router.openDetail(preview)
+                        case .details(let preview): router.openDetail(preview, entryEpisodeVideoId: entry.progress.season == nil ? nil : entry.progress.videoId)
                         case .streams(let request): router.openStreams(request)
                         }
                     }

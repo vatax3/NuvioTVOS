@@ -400,7 +400,8 @@ extension CalendarSnapshot {
 
 enum CalendarPremieres {
     static let leadMs: Int64 = 7 * CalendarPolicy.dayMs
-    static let windowMs: Int64 = 60 * CalendarPolicy.dayMs
+    /// Seven days since 1.2.0-beta.6 (32ddc0a45); sixty before.
+    static let windowMs: Int64 = 7 * CalendarPolicy.dayMs
     static let maxCandidates = 50
 
     static func premiereEpisode(_ series: CalendarSeries) -> CalendarEpisode? {
@@ -414,6 +415,20 @@ enum CalendarPremieres {
         guard let premiere = premiereEpisode(series) else { return false }
         guard let releasedAt = CalendarPolicy.millis(premiere.released) else { return true }
         return releasedAt > nowMs - windowMs
+    }
+
+    /// Upstream's `videoSeriesId`: the series a progress row's video id names — `tt123` of
+    /// `tt123:1:2`, `kitsu:42` of `kitsu:42:7` — so a series watched under an episode id of its own
+    /// namespace still counts as started. Nil for anything else.
+    static func videoSeriesId(_ videoId: String) -> String? {
+        let parts = videoId.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count >= 2, !parts[0].isEmpty else { return nil }
+        let first = String(parts[0])
+        if first.hasPrefix("tt"), first.count > 2, first.dropFirst(2).allSatisfy(\.isNumber) { return first }
+        guard parts.count >= 3, !parts[1].isEmpty,
+              ["kitsu", "mal", "anilist", "anidb", "tmdb", "tvdb", "trakt", "simkl"].contains(first.lowercased())
+        else { return nil }
+        return "\(first):\(parts[1])"
     }
 
     static func releaseStartYear(_ releaseInfo: String?) -> Int? {
@@ -446,6 +461,15 @@ enum CalendarTargets {
         var listedAt: Date
         var simklStatus: SimklStatus?
         var releaseInfo: String?
+        /// The Nuvio library's own status (`LibraryStatus`), nil for a Simkl-only show.
+        var localStatus: LibraryStatus? = nil
+
+        /// `isPausedOrDropped`: Simkl's dropped and on hold, and since 1.2.0-beta.8 (748c5aca4)
+        /// the Nuvio library's.
+        var isPausedOrDropped: Bool {
+            simklStatus == .dropped || simklStatus == .hold
+                || localStatus == .dropped || localStatus == .onHold
+        }
     }
 
     struct Activity: Hashable {
@@ -471,7 +495,7 @@ enum CalendarTargets {
             guard followed.insert(target.contentId).inserted else { return }
             targets.append(target)
         }
-        let leftOut = Set(library.filter { $0.simklStatus == .dropped || $0.simklStatus == .hold }.map(\.target.contentId))
+        let leftOut = Set(library.filter(\.isPausedOrDropped).map(\.target.contentId))
         let cutoff = now.addingTimeInterval(-Double(recentProgressMs) / 1000)
         activity
             .filter { $0.at >= cutoff && !leftOut.contains($0.target.contentId) && !$0.target.contentId.isEmpty }
@@ -502,7 +526,7 @@ enum CalendarTargets {
             .filter { entry in
                 guard !entry.target.contentId.isEmpty, !startedIds.contains(entry.target.contentId) else { return false }
                 if let year = CalendarPremieres.releaseStartYear(entry.releaseInfo), year < currentYear - 1 { return false }
-                return entry.simklStatus != .dropped && entry.simklStatus != .hold
+                return !entry.isPausedOrDropped
             }
             .sorted { $0.listedAt > $1.listedAt }
             .filter { seen.insert($0.target.contentId).inserted }

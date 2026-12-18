@@ -9,14 +9,14 @@ import XCTest
 /// the one outcome the prefetch exists to prevent. Upstream reached the same fix in 1.1.0-beta.7.
 @MainActor
 final class NextEpisodePrefetchTests: XCTestCase {
-    private func store(minutesBeforeEnd: Int) -> PlayerSettingsStore {
+    private func store(minutesBeforeEnd: Double) -> PlayerSettingsStore {
         let settings = AppSettings()
         settings.player.nextEpisodeThresholdMode = .minutesBeforeEnd
         settings.player.nextEpisodeThresholdMinutesBeforeEnd = minutesBeforeEnd
         return settings.player
     }
 
-    private func store(percent: Int) -> PlayerSettingsStore {
+    private func store(percent: Double) -> PlayerSettingsStore {
         let settings = AppSettings()
         settings.player.nextEpisodeThresholdMode = .percent
         settings.player.nextEpisodeThresholdPercent = percent
@@ -25,11 +25,12 @@ final class NextEpisodePrefetchTests: XCTestCase {
 
     // MARK: The defect
 
-    /// The case that was broken: a card set to appear ten minutes out, against a lead of two.
+    /// The case that was broken: a card set to appear well before the flat lead. Upstream's range
+    /// stops at 3.5 minutes since 1.0.78 (it was 15 here), which is still past the two-minute lead.
     func testTheWarmBeginsBeforeTheCardAppears() {
-        let player = store(minutesBeforeEnd: 10)
+        let player = store(minutesBeforeEnd: 3.5)
         let duration: Double = 3_600
-        let cardAppearsAt = duration - 10 * 60
+        let cardAppearsAt = duration - 3.5 * 60
 
         XCTAssertTrue(
             player.shouldPrefetchNextEpisode(
@@ -45,9 +46,9 @@ final class NextEpisodePrefetchTests: XCTestCase {
 
     /// And it is early, not merely earlier — the lead has to be fully spent before the card shows.
     func testTheWarmIsALeadAheadOfTheCardAndNotAMomentBeforeIt() {
-        let player = store(minutesBeforeEnd: 10)
+        let player = store(minutesBeforeEnd: 3.5)
         let duration: Double = 3_600
-        let cardAppearsAt = duration - 10 * 60
+        let cardAppearsAt = duration - 3.5 * 60
 
         var earliest = duration
         for position in stride(from: 0, through: duration, by: 5) where
@@ -79,7 +80,7 @@ final class NextEpisodePrefetchTests: XCTestCase {
     /// Nothing warms at the start of an episode. A prefetch there would spend a round of requests
     /// on an episode a viewer abandoning this one never reaches.
     func testNothingWarmsEarlyInPlayback() {
-        for player in [store(minutesBeforeEnd: 10), store(percent: 90)] {
+        for player in [store(minutesBeforeEnd: 3.5), store(percent: 97)] {
             XCTAssertFalse(player.shouldPrefetchNextEpisode(position: 60, duration: 3_600))
         }
     }
@@ -87,7 +88,7 @@ final class NextEpisodePrefetchTests: XCTestCase {
     /// A live stream or a file mpv has not sized yet reports no duration, and `duration - position`
     /// on a zero duration is how a prefetch fires on every tick from the first frame.
     func testAnUnknownDurationWarmsNothing() {
-        let player = store(minutesBeforeEnd: 10)
+        let player = store(minutesBeforeEnd: 3.5)
 
         XCTAssertFalse(player.shouldPrefetchNextEpisode(position: 0, duration: 0))
         XCTAssertFalse(player.shouldPrefetchNextEpisode(position: 500, duration: 0))

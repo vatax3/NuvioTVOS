@@ -198,26 +198,42 @@ final class MetaDetailsViewModel {
             return
         }
 
+        // A series whose addon answers with no episodes keeps that addon's page and takes the
+        // episodes of the next addon that has some (upstream e55557a60). Before, the first answer
+        // was final and such a series showed no episodes at all.
+        let isSeries = request.itemType.lowercased() == "series"
+        var withoutEpisodes: Meta?
         for addon in candidates {
-            if let resolved = try? await client.fetchMeta(
+            guard let fetched = try? await client.fetchMeta(
                 addon: addon, type: request.itemType, id: request.itemId
-            ) {
-                meta = resolved
-                selectedSeason = resolved.seasons.first ?? 1
-                // Enrichment runs after the meta is on screen so the hero never waits on it.
-                await withTaskGroup(of: Void.self) { group in
-                    group.addTask { @MainActor in
-                        await self.loadMoreLikeThis(
-                            addonStore: addonStore, meta: resolved, settings: settings
-                        )
-                    }
-                    group.addTask { @MainActor in await self.enrich(meta: resolved, settings: settings) }
-                    group.addTask { @MainActor in await self.loadRatings(meta: resolved, settings: settings) }
-                }
-                return
+            ) else { continue }
+            if isSeries, !fetched.hasNumberedEpisodes {
+                if withoutEpisodes == nil { withoutEpisodes = fetched }
+                continue
             }
+            await present(withoutEpisodes.map { $0.withEpisodes(from: fetched) } ?? fetched, addonStore: addonStore, settings: settings)
+            return
+        }
+        if let withoutEpisodes {
+            await present(withoutEpisodes, addonStore: addonStore, settings: settings)
+            return
         }
         error = L10n.text("detail.load_failed", fallback: "Could not load details for this title.")
+    }
+
+    private func present(_ resolved: Meta, addonStore: AddonStore, settings: AppSettings) async {
+        meta = resolved
+        selectedSeason = resolved.seasons.first ?? 1
+        // Enrichment runs after the meta is on screen so the hero never waits on it.
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { @MainActor in
+                await self.loadMoreLikeThis(
+                    addonStore: addonStore, meta: resolved, settings: settings
+                )
+            }
+            group.addTask { @MainActor in await self.enrich(meta: resolved, settings: settings) }
+            group.addTask { @MainActor in await self.loadRatings(meta: resolved, settings: settings) }
+        }
     }
 
     /// Fills gaps in the addon's metadata from TMDB, per the Metadata settings.

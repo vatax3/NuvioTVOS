@@ -204,9 +204,15 @@ enum StreamAttributeParser {
     /// Once, not everywhere: in `French.2020.FRENCH.1080p` the first "french" is the title and
     /// the second is the language, and a release name repeats the title only as a language word.
     /// Per field, because the title appears once in each of them.
+    nonisolated static func withoutITunesTag(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(?<![A-Za-z0-9])iT(?![A-Za-z0-9])"#, with: " ", options: .regularExpression)
+    }
+
     static func languageSearchText(_ stream: Stream, title: String?) -> String {
+        // The case-sensitive iTunes source tag (`iT`) is removed before lower-casing, or it reads
+        // as Italian (upstream e383a9e53, `ITUNES_SOURCE_TAG`).
         let fields = [stream.name, stream.title, stream.description, stream.behaviorHints?.filename]
-            .compactMap { $0?.lowercased() }
+            .compactMap { $0.map(withoutITunesTag)?.lowercased() }
         guard let titlePattern = title.flatMap(titleRegex) else { return fields.joined(separator: " ") }
         return fields.map { text in
             let range = NSRange(text.startIndex..., in: text)

@@ -38,6 +38,9 @@ struct PlayerView: View {
     /// may open a rewatch (`SimklRewatchPolicy.playbackHadSession`).
     @State private var simklHadPlaybackSession = false
     @State private var simklStartPercent: Double?
+    /// The same pair for MDBList, which takes Simkl's session rule since 1.2.0-beta.8 (28513839e).
+    @State private var mdbListHadPlaybackSession = false
+    @State private var mdbListStartPercent: Double?
     @State private var mdbListSessionActive = false
     /// One prefetch per playback. See `prefetchNextEpisodeIfDue`.
     @State private var didPrefetchNextEpisode = false
@@ -209,6 +212,11 @@ struct PlayerView: View {
     /// `requestedSeek` alone is too early for a newly-created MPV handle and can be consumed
     /// before `loadfile` completes.
     @State private var recoveryResumePosition: Double?
+    /// A percent-only resume not yet placed on this stream (`WatchProgress.percentOnly`): the
+    /// fraction, and the target once the duration made one. Until it is reached nothing is saved,
+    /// so the tracker's point cannot be replaced by the first seconds of the file.
+    @State private var percentResume: (fraction: Double, target: Double?)?
+    @State private var didSeedPercentResume = false
 
     var body: some View {
         Group {
@@ -440,6 +448,7 @@ struct PlayerView: View {
             MPVPlayerView(
                 request: request,
                 resumeAt: recoveryResumePosition ?? resumePosition,
+                resumeFraction: recoveryResumePosition == nil ? resumeFraction : nil,
                 verboseLogging: settings.player.verboseLoggingEnabled,
                 hardwareDecoding: settings.player.mpvHardwareDecodeMode,
                 audioOutput: settings.player.mpvAudioOutput,
@@ -1264,6 +1273,7 @@ struct PlayerView: View {
     /// cadence would be wasteful, but using only the five-second persistence tick makes a short
     /// recap interval impossible to catch.
     private func observePlaybackTime(_ position: Double, _ duration: Double) {
+        placePercentResume(position: position, duration: duration)
         // A jump, back or forward, is a seek: the addons hear the current state again once it
         // settles, upstream's `scheduleProgressSyncAfterSeek`.
         if let last = lastObservedPosition, last > 0, position < last - 1 || position > last + 3 {
@@ -1798,7 +1808,10 @@ struct PlayerView: View {
         if let credentials = simklCredentials {
             simklStop(percent: percent, credentials: credentials)
         }
-        if mdbListScrobbleAllowed {
+        // A playback that began past the bar with no session is the end of a viewing the account
+        // already has: no stop, or it would book a second watch (`simklPlaybackHadSession`).
+        if mdbListScrobbleAllowed, mdbListHadPlaybackSession
+            || (mdbListStartPercent.map { $0 < Double(mdbListMinProgress) } ?? false) {
             Task { await sendMDBListScrobble(.stop, percent: percent) }
         }
         simklSessionActive = false
@@ -1811,7 +1824,7 @@ struct PlayerView: View {
     /// title's, with the position and duration in milliseconds. A debrid placeholder clip is
     /// reported to nobody.
     private func emitAddonPlayerEvent(_ action: AddonPlayerAction, resend: Bool = false) {
-        guard !addonPlayerEnded else { return }
+        guard !addonPlayerEnded, !request.isTrailer else { return }
         let duration = playbackDuration.isFinite ? max(playbackDuration, 0) : 0
         let durationMs = Int64(duration * 1000)
         guard !AddonEvents.isShortPlaceholder(durationMs: durationMs) else { return }
@@ -1964,11 +1977,21 @@ struct PlayerView: View {
               mdbListScrobbleAllowed
         else { return }
         let percent = min(100, max(0, position / duration * 100))
+        if mdbListStartPercent == nil { mdbListStartPercent = percent }
         // As with Simkl: resuming something already past the completion threshold must not write
         // a second history entry for it.
-        guard percent < 80 else { return }
+        guard percent < Double(mdbListMinProgress) else { return }
         mdbListSessionActive = true
+        mdbListHadPlaybackSession = true
         Task { await sendMDBListScrobble(.start, percent: percent) }
+    }
+
+    /// `min_progress` for MDBList: the viewer's MDBList threshold, or the credits marker.
+    private var mdbListMinProgress: Int {
+        Int(SimklCompletion.thresholdPercent(
+            userThreshold: settings.tracking.mdbListWatchedThresholdPercent,
+            contentEnd: SimklCompletion.contentEndPercent(segments: apiSkipSegments, duration: playbackDuration)
+        ))
     }
 
     private func mdbListPause() {
@@ -2000,6 +2023,7 @@ struct PlayerView: View {
             season: season,
             episode: episode,
             progressPercent: percent,
+            minProgress: mdbListMinProgress,
             token: token
         )
     }
@@ -2080,7 +2104,7 @@ struct PlayerView: View {
         guard settings.player.preloadNextEpisodeSources,
               !didPrefetchNextEpisode,
               let next = request.nextUp,
-              settings.player.shouldPrefetchNextEpisode(position: position, duration: duration)
+              settings.player.shouldPrefetchNextEpisode(position: position, duration: duration, segments: skipSegments)
         else { return }
         didPrefetchNextEpisode = true
 
@@ -2110,7 +2134,7 @@ struct PlayerView: View {
     private func advanceIfDue(position: Double, duration: Double) {
         guard settings.player.autoPlayNextEpisodeEnabled, request.nextUp != nil,
               !didDeclineNextEpisode, nextEpisodeCountdown == nil, !showsStillWatchingPrompt,
-              settings.player.shouldAdvanceToNextEpisode(position: position, duration: duration)
+              settings.player.shouldAdvanceToNextEpisode(position: position, duration: duration, segments: skipSegments)
         else { return }
         if settings.player.stillWatchingEnabled,
            consecutiveAutoAdvances >= settings.player.stillWatchingEpisodeThreshold,
@@ -2225,7 +2249,8 @@ struct PlayerView: View {
             filename: request.filename?.nilIfBlank
                 ?? NextEpisodeSourceMatch.filenameFromURL(request.streamURL),
             season: request.season,
-            episode: request.episode
+            episode: request.episode,
+            addonName: request.sourceAddonName?.nilIfBlank
         )
     }
 
@@ -2301,11 +2326,45 @@ struct PlayerView: View {
 
     private var resumePosition: Double {
         if let resumeAt = request.resumeAt, resumeAt > 0 { return resumeAt }
+        guard let progress = resumableProgress, progress.percentOnly != true else { return 0 }
+        return progress.positionSeconds
+    }
+
+    /// The share of the stream to start at, for a percent-only row; nil for a real position.
+    private var resumeFraction: Double? {
+        if let resumeAt = request.resumeAt, resumeAt > 0 { return nil }
+        guard let progress = resumableProgress, progress.percentOnly == true,
+              progress.fraction > 0, progress.fraction < 1 else { return nil }
+        return progress.fraction
+    }
+
+    private var resumableProgress: WatchProgress? {
         guard !request.startFromBeginning,
               let progress = library.progress(forVideoId: request.videoId),
               !progress.isFinished(threshold: settings.watchedThreshold)
-        else { return 0 }
-        return progress.positionSeconds
+        else { return nil }
+        return progress
+    }
+
+    /// Upstream's `tryApplyPendingResumeProgress` for a percent-only row: once the stream knows
+    /// its duration, seek to the fraction — unless the engine started there itself, as mpv does.
+    private func placePercentResume(position: Double, duration: Double) {
+        if !didSeedPercentResume {
+            didSeedPercentResume = true
+            if recoveryResumePosition == nil, let fraction = resumeFraction { percentResume = (fraction, nil) }
+        }
+        guard let pending = percentResume, duration.isFinite, duration > 0 else { return }
+        if let target = pending.target {
+            if position + 5 >= target { percentResume = nil }
+            return
+        }
+        let target = pending.fraction * duration
+        if position + 5 >= target {
+            percentResume = nil
+        } else {
+            percentResume = (pending.fraction, target)
+            requestedSeek = target
+        }
     }
 
     /// Live: by the engine's own account, or by the catalogue type. Either way there is no
@@ -2316,6 +2375,8 @@ struct PlayerView: View {
 
     private func persist(position: Double, duration: Double, completed: Bool) {
         guard duration > 0 || completed, !isLivePlayback else { return }
+        guard completed || percentResume == nil else { return }
+        guard !request.isTrailer else { return }
         if completed {
             guard let existing = library.progress(forVideoId: request.videoId) else { return }
             library.markWatched(

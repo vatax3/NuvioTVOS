@@ -81,7 +81,7 @@ final class RemoteProgressService {
             var adopted: [WatchProgress] = []
             defer { library.adoptProgress(adopted) }
             for item in await MDBListClient.shared.playback(token: token) {
-                guard var entry = Self.progress(from: item) else { continue }
+                guard var entry = Self.progress(from: item, threshold: settings.watchedThreshold) else { continue }
                 if item.contentType == .series, let season = entry.season, let episode = entry.episode,
                    let mapped = await EpisodeNumbering.shared.addonEpisode(
                        forMDBListSeason: season, episode: episode,
@@ -256,18 +256,24 @@ final class RemoteProgressService {
             videoId: videoId,
             season: item.season,
             episode: item.episode,
-            // Trakt gives a percentage and no duration. A nominal 100-second duration makes
-            // `fraction` exact, which is the only thing the rail reads; the player still resumes
-            // from whatever this device recorded, never from here.
+            // Trakt gives a percentage and no duration. A nominal duration makes `fraction` exact,
+            // and `percentOnly` stops the player reading the percentage as seconds: until 1.0.78 a
+            // title left at 45% on another device resumed 45 seconds in (upstream 76a74baef).
             positionSeconds: min(100, max(0, item.progress)),
-            durationSeconds: 100,
-            updatedAt: item.pausedAt ?? Date()
+            durationSeconds: WatchProgress.percentScale,
+            updatedAt: item.pausedAt ?? Date(),
+            percentOnly: true
         )
     }
 
-    /// MDBList reports a percentage like Trakt does, so the same nominal duration applies: the
-    /// rail only reads `fraction`, and the player resumes from what this device recorded.
-    nonisolated static func progress(from item: MDBListClient.PlaybackEntry) -> WatchProgress? {
+    /// MDBList reports a percentage like Trakt does, so the same nominal duration applies, and the
+    /// row is percent-only (upstream fe46fd85c). Its runtime is never the episode's: MDBList gives
+    /// a show's whole runtime (6ab83f943), which is one more reason the nominal duration stays.
+    ///
+    /// - Parameter threshold: as for Simkl below — a paused MDBList row is held just under it,
+    ///   since with `min_progress` the account keeps a stop short of the bar as a pause at any
+    ///   percentage (da8dc1bc6), and only history completes it.
+    nonisolated static func progress(from item: MDBListClient.PlaybackEntry, threshold: Double? = nil) -> WatchProgress? {
         guard item.progressPercent > 0 else { return nil }
         let videoId: String
         if item.contentType == .series, let episode = item.episode {
@@ -281,9 +287,13 @@ final class RemoteProgressService {
             videoId: videoId,
             season: item.season,
             episode: item.episode,
-            positionSeconds: min(100, max(0, item.progressPercent)),
-            durationSeconds: 100,
-            updatedAt: item.updatedAt ?? Date()
+            positionSeconds: min(
+                min(100, max(0, item.progressPercent)),
+                threshold.map { WatchProgress.percentScale * ($0 - 0.001) } ?? .infinity
+            ),
+            durationSeconds: WatchProgress.percentScale,
+            updatedAt: item.updatedAt ?? Date(),
+            percentOnly: true
         )
     }
 
@@ -300,7 +310,9 @@ final class RemoteProgressService {
         } else {
             videoId = item.contentId
         }
-        let duration = item.durationSeconds > 0 ? item.durationSeconds : 100
+        // A film keeps the runtime Simkl lists, for the time left on the card; it is still not the
+        // length of the file being played, so the row resumes on the stream's own (fe46fd85c).
+        let duration = item.durationSeconds > 0 ? item.durationSeconds : WatchProgress.percentScale
         return WatchProgress(
             contentId: item.contentId,
             contentType: item.type.rawValue,
@@ -309,7 +321,8 @@ final class RemoteProgressService {
             episode: item.episode,
             positionSeconds: min(duration * item.progress / 100, threshold.map { duration * ($0 - 0.001) } ?? .infinity),
             durationSeconds: duration,
-            updatedAt: item.pausedAt ?? Date()
+            updatedAt: item.pausedAt ?? Date(),
+            percentOnly: true
         )
     }
 

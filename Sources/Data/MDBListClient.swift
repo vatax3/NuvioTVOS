@@ -729,6 +729,10 @@ extension MDBListClient {
     ///
     /// MDBList takes a percentage where Trakt takes one too and Simkl takes seconds; the caller
     /// passes the percentage so the conversion stays where the runtime is known.
+    ///
+    /// `minProgress` is where MDBList counts the playback as watched, sent as `min_progress` on
+    /// every call since 1.2.0-beta.8 (f343c42b3), with Simkl's rules: 50–100, the viewer's
+    /// threshold or the credits marker. Without it the account used its own fixed bar.
     func scrobble(
         _ action: ScrobbleAction,
         contentId: String,
@@ -737,6 +741,7 @@ extension MDBListClient {
         season: Int?,
         episode: Int?,
         progressPercent: Double,
+        minProgress: Int? = nil,
         token: String
     ) async -> Bool {
         guard var body = Self.scrobbleBody(
@@ -744,7 +749,13 @@ extension MDBListClient {
             season: season, episode: episode
         ) else { return false }
         body["progress"] = .number(min(100, max(0, progressPercent)))
-        return await post("/scrobble/\(action.rawValue)", object: body, token: token)
+        return await post(Self.scrobblePath(action, minProgress: minProgress), object: body, token: token)
+    }
+
+    /// `MDBLIST_MIN_PROGRESS_QUERY_KEY`, as a query on the action's path.
+    nonisolated static func scrobblePath(_ action: ScrobbleAction, minProgress: Int?) -> String {
+        guard let minProgress else { return "/scrobble/\(action.rawValue)" }
+        return "/scrobble/\(action.rawValue)?min_progress=\(SimklCompletion.minProgress(Double(minProgress)))"
     }
 
     /// `POST /scrobble/clear`. Removing a title from Continue Watching has to clear the session as

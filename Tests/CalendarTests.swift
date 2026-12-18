@@ -159,12 +159,13 @@ final class CalendarTests: XCTestCase {
         XCTAssertEqual(candidates.map(\.contentId), ["new"])
     }
 
-    func testAPremiereIsCheckedUntilSixtyDaysAfterItAired() {
+    /// Seven days since 1.2.0-beta.6 (32ddc0a45); sixty before.
+    func testAPremiereIsCheckedUntilSevenDaysAfterItAired() {
         var show = series("a", fetchedAt: now)
         XCTAssertTrue(CalendarPremieres.needsCheck(nil, nowMs: now))
-        show.episodes = [episode(1, iso(now - 10 * day))]
+        show.episodes = [episode(1, iso(now - 5 * day))]
         XCTAssertTrue(CalendarPremieres.needsCheck(show, nowMs: now))
-        show.episodes = [episode(1, iso(now - 70 * day))]
+        show.episodes = [episode(1, iso(now - 10 * day))]
         XCTAssertFalse(CalendarPremieres.needsCheck(show, nowMs: now))
         show.episodes = [episode(2, iso(now))]
         XCTAssertFalse(CalendarPremieres.needsCheck(show, nowMs: now), "no premiere in the window: not a new series")

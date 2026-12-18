@@ -680,6 +680,14 @@ struct LayoutSettingsContent: View {
                     isOn: $layout.alwaysShowLandscapeClearlogo
                 )
                 SettingsToggle(
+                    title: L10n.text("settings.layout.library_badge", fallback: "Show \u{201C}In Library\u{201D} badge"),
+                    subtitle: L10n.text(
+                        "settings.layout.library_badge_sub",
+                        fallback: "Mark posters of titles in your library with a bookmark badge"
+                    ),
+                    isOn: $layout.showLibraryBadge
+                )
+                SettingsToggle(
                     title: L10n.text("settings.layout.random_episode", fallback: "Shuffle episodes"),
                     subtitle: L10n.text(
                         "settings.layout.random_episode_sub",
@@ -763,6 +771,14 @@ struct LayoutSettingsContent: View {
                 SettingsToggle(title: L10n.text("settings.layout.blur_unwatched", fallback: "Blur unwatched episode stills"), isOn: $layout.blurUnwatchedEpisodes)
                 SettingsToggle(title: L10n.text("settings.layout.next_up_furthest", fallback: "Next up from furthest episode"), isOn: $layout.nextUpFromFurthestEpisode)
                 SettingsToggle(title: L10n.text("settings.layout.show_unaired", fallback: "Show unaired next up"), isOn: $layout.showUnairedNextUp)
+                SettingsToggle(
+                    title: L10n.text("settings.layout.premieres_in_cw", fallback: "Show premieres in Continue Watching"),
+                    subtitle: L10n.text(
+                        "settings.layout.premieres_in_cw_sub",
+                        fallback: "The first episode of library series you have not started, around its air date"
+                    ),
+                    isOn: $layout.showPremieresInContinueWatching
+                )
             }
 
             SettingsCard(
@@ -788,6 +804,11 @@ struct LayoutSettingsContent: View {
 
             SettingsCard(title: L10n.text("settings.section.navigation", fallback: "Navigation")) {
                 SettingsOptionRow(title: L10n.text("settings.layout.discover_placement", fallback: "Discover placement"), systemImage: "square.grid.2x2", selection: $layout.discoverLocation)
+                SettingsToggle(
+                    title: L10n.text("settings.layout.hide_calendar", fallback: "Hide Calendar"),
+                    subtitle: L10n.text("settings.layout.hide_calendar_sub", fallback: "Remove Calendar from the menu"),
+                    isOn: $layout.hideCalendar
+                )
                 SettingsToggle(title: L10n.text("settings.layout.discover_in_search", fallback: "Discover inside Search"), isOn: $layout.searchDiscoverEnabled)
                 SettingsToggle(title: L10n.text("settings.layout.fast_horizontal", fallback: "Fast horizontal navigation"), subtitle: L10n.text("settings.layout.fast_horizontal_subtitle", fallback: "Skip the settle animation when holding a direction"), isOn: $layout.fastHorizontalNavigationEnabled)
                 SettingsToggle(title: L10n.text("settings.layout.smooth_scroll", fallback: "Smooth bring-into-view"), isOn: $layout.smoothBringIntoViewEnabled)

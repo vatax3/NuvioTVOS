@@ -411,6 +411,14 @@ final class TrackingSettingsStore: PreferenceStore {
         set { setBool("mdblist_scrobble_enabled", newValue) }
     }
 
+    /// Upstream's `mdblist_watched_threshold_percent` (1.2.0-beta.8, f343c42b3): where MDBList
+    /// counts a playback as watched, 80–100 and 80 by default, sent as `min_progress` with the
+    /// same rules as Simkl's — the credits marker wins when there is one (`SimklCompletion`).
+    var mdbListWatchedThresholdPercent: Int {
+        get { SimklCompletion.coercedThreshold(int("mdblist_watched_threshold_percent", default: SimklCompletion.defaultThresholdPercent)) }
+        set { setInt("mdblist_watched_threshold_percent", SimklCompletion.coercedThreshold(newValue)) }
+    }
+
     var isMDBListAuthenticated: Bool { !mdbListAccessToken.isEmpty }
     var canStartMDBListAuth: Bool { !mdbListClientId.isEmpty }
 

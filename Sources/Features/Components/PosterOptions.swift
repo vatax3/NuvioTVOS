@@ -18,6 +18,7 @@ enum PosterOptionsPolicy {
     enum Action: String, Identifiable, Hashable, CaseIterable {
         case addToLibrary
         case removeFromLibrary
+        case libraryStatus
         case markWatched
         case markEpisodeWatched
         case markUnwatched
@@ -31,7 +32,8 @@ enum PosterOptionsPolicy {
         var systemImage: String {
             switch self {
             case .addToLibrary: return "plus"
-            case .removeFromLibrary: return "checkmark"
+            case .removeFromLibrary: return "bookmark.fill"
+            case .libraryStatus: return "bookmark"
             case .markWatched, .markEpisodeWatched: return "eye.fill"
             case .markUnwatched: return "eye.slash"
             case .removeFromContinueWatching: return "xmark"
@@ -79,7 +81,9 @@ enum PosterOptionsPolicy {
     /// nobody has opened yet, not a series with no episodes, and a row that reports success
     /// having marked nothing is the thing the films-only rule was avoiding.
     static func actions(for context: Context) -> [Action] {
-        var actions: [Action] = [context.isInLibrary ? .removeFromLibrary : .addToLibrary]
+        // The one-press add stays first (upstream 9eef5f865); the status is the next row, as
+        // upstream's list chooser always offers the library's statuses.
+        var actions: [Action] = [context.isInLibrary ? .removeFromLibrary : .addToLibrary, .libraryStatus]
 
         if context.type == .series, let aired = context.continueWatchingEpisodeAired {
             // A Continue Watching card stands for one episode, so that is what it marks — as
@@ -141,6 +145,7 @@ struct PosterOptionsDialog: View {
         TitleWatchedMarker(library: library, addons: addons, settings: settings, tracking: tracking)
     }
     @State private var showsListPicker = false
+    @State private var showsStatusPicker = false
     /// Set when a removal would destroy something on the tracking account. See
     /// `TrackingRemovalImpact` — only Simkl earns this, and it is checked against our own writes.
     @State private var pendingRemoval: TrackingProviderId?
@@ -219,6 +224,20 @@ struct PosterOptionsDialog: View {
             if showsListPicker {
                 TraktListPicker(preview: preview, onDismiss: onDismiss)
             }
+            if showsStatusPicker {
+                LibraryStatusPicker(
+                    preview: preview,
+                    onAdd: { status in
+                        library.setStatus(status, for: preview)
+                        announceLibraryChange(added: true)
+                    },
+                    onRemove: {
+                        showsStatusPicker = false
+                        perform(.removeFromLibrary)
+                    },
+                    onDismiss: onDismiss
+                )
+            }
         }
         .alert(
             pendingRemoval.map { TrackingRemovalImpact.prompt(title: preview.name, provider: $0) } ?? "",
@@ -275,6 +294,11 @@ struct PosterOptionsDialog: View {
         switch action {
         case .addToLibrary: return L10n.text("poster_options.add_to_library")
         case .removeFromLibrary: return L10n.text("poster_options.remove_from_library")
+        case .libraryStatus:
+            guard let status = library.libraryItem(for: preview)?.effectiveStatus else {
+                return L10n.text("poster_options.library_status", fallback: "Library status…")
+            }
+            return L10n.format("poster_options.library_status_current", fallback: "Library status: %@", status.title)
         case .markWatched: return L10n.text("poster_options.mark_watched")
         case .markEpisodeWatched:
             guard let episode = request.continueWatchingEpisode else {
@@ -306,12 +330,13 @@ struct PosterOptionsDialog: View {
                 pendingRemoval = destination
                 return
             }
-            library.toggleLibrary(preview)
-            let added = library.isInLibrary(preview)
-            AddonEventDispatcher.shared.libraryMembership(
-                type: preview.rawType, id: preview.id, added: added, addons: addons.enabledAddons
-            )
-            Task { await tracking.library(preview, added: added, settings: settings) }
+            library.toggleLibrary(preview, threshold: settings.watchedThreshold)
+            announceLibraryChange(added: library.isInLibrary(preview))
+
+        case .libraryStatus:
+            // Replaces this dialog, for the reason `manageLists` gives.
+            showsStatusPicker = true
+            return
 
         case .markWatched, .markUnwatched:
             let watched = action == .markWatched
@@ -419,13 +444,17 @@ struct PosterOptionsDialog: View {
     /// The removal the viewer just agreed to, with the warning already shown.
     private func confirmRemoval() {
         pendingRemoval = nil
-        library.toggleLibrary(preview)
-        let added = library.isInLibrary(preview)
+        library.toggleLibrary(preview, threshold: settings.watchedThreshold)
+        announceLibraryChange(added: library.isInLibrary(preview))
+        onDismiss()
+    }
+
+    /// What every change of membership tells the addons and the tracking account.
+    private func announceLibraryChange(added: Bool) {
         AddonEventDispatcher.shared.libraryMembership(
             type: preview.rawType, id: preview.id, added: added, addons: addons.enabledAddons
         )
         Task { await tracking.library(preview, added: added, settings: settings) }
-        onDismiss()
     }
 
 }

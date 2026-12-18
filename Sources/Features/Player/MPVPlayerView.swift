@@ -21,6 +21,9 @@ struct MPVPlayerView: View {
 
     let request: PlaybackRequest
     let resumeAt: Double
+    /// A percent-only resume (`WatchProgress.percentOnly`): mpv starts at `start=<percent>%`, so it
+    /// lands on the stream's own duration before the first frame (upstream 1f3291a2a).
+    var resumeFraction: Double? = nil
     let verboseLogging: Bool
     let hardwareDecoding: MpvHardwareDecodeMode
     let audioOutput: MpvAudioOutput
@@ -144,7 +147,7 @@ struct MPVPlayerView: View {
 
     private func mpvSurface(context: PlayerSurfaceContext) -> some View {
             MPVMetalSurface(
-                engine: engine, request: request, resumeAt: resumeAt,
+                engine: engine, request: request, resumeAt: resumeAt, resumeFraction: resumeFraction,
                 verboseLogging: verboseLogging, hardwareDecoding: hardwareDecoding,
                 audioOutput: audioOutput, audioChannels: audioChannels,
                 audioMix: audioMix,
@@ -169,6 +172,9 @@ private struct MPVMetalSurface: UIViewControllerRepresentable {
     let engine: MPVEngine
     let request: PlaybackRequest
     let resumeAt: Double
+    /// A percent-only resume (`WatchProgress.percentOnly`): mpv starts at `start=<percent>%`, so it
+    /// lands on the stream's own duration before the first frame (upstream 1f3291a2a).
+    var resumeFraction: Double? = nil
     let verboseLogging: Bool
     let hardwareDecoding: MpvHardwareDecodeMode
     let audioOutput: MpvAudioOutput
@@ -190,7 +196,7 @@ private struct MPVMetalSurface: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> MPVMetalViewController {
         MPVMetalViewController(
-            engine: engine, request: request, resumeAt: resumeAt,
+            engine: engine, request: request, resumeAt: resumeAt, resumeFraction: resumeFraction,
             verboseLogging: verboseLogging, hardwareDecoding: hardwareDecoding,
             audioOutput: audioOutput, audioChannels: audioChannels, audioMix: audioMix,
             audioLanguages: audioLanguages, subtitleLanguages: subtitleLanguages,
@@ -215,6 +221,7 @@ final class MPVMetalViewController: UIViewController {
     private let engine: MPVEngine
     private let request: PlaybackRequest
     private let resumeAt: Double
+    private let resumeFraction: Double?
     private let verboseLogging: Bool
     private let hardwareDecoding: MpvHardwareDecodeMode
     private let audioOutput: MpvAudioOutput
@@ -242,6 +249,7 @@ final class MPVMetalViewController: UIViewController {
         engine: MPVEngine,
         request: PlaybackRequest,
         resumeAt: Double,
+        resumeFraction: Double? = nil,
         verboseLogging: Bool,
         hardwareDecoding: MpvHardwareDecodeMode,
         audioOutput: MpvAudioOutput,
@@ -257,6 +265,7 @@ final class MPVMetalViewController: UIViewController {
         self.engine = engine
         self.request = request
         self.resumeAt = resumeAt
+        self.resumeFraction = resumeFraction
         self.verboseLogging = verboseLogging
         self.hardwareDecoding = hardwareDecoding
         self.audioOutput = audioOutput
@@ -296,6 +305,7 @@ final class MPVMetalViewController: UIViewController {
             headers: request.headers,
             clearKeys: request.clearKeys,
             startAt: resumeAt,
+            startFraction: resumeFraction,
             verboseLogging: verboseLogging,
             hardwareDecoding: hardwareDecoding,
             audioOutput: audioOutput,

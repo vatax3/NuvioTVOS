@@ -407,11 +407,14 @@ final class StreamsViewModel {
     private func absorbPlugin(_ scraper: InstalledScraper, results: [LocalScraperResult]) {
         guard !results.isEmpty else { return }
         let label = pluginLabel(for: scraper)
-        var bucket = pluginBuckets[label] ?? (scraper.logo, [])
+        // A repository section has no logo of its own; each stream keeps its provider's
+        // (upstream fff4662fc), which the player and the source list show beside it.
+        var bucket = pluginBuckets[label] ?? (groupPluginsByRepository ? nil : scraper.logo, [])
         for (index, result) in results.enumerated() {
             bucket.streams.append(result.asStream(
                 sourceName: label,
                 scraperId: scraper.id,
+                logo: scraper.logo,
                 // Named only when the section is a repository, for the heading over its rows.
                 scraperName: label == scraper.name ? nil : scraper.name,
                 occurrence: index
@@ -1108,9 +1111,19 @@ struct StreamsView: View {
         // first is what `stream_auto_play_prefer_bingegroup_next_episode` asks for, and it
         // applies even when general auto-play is off, which is the point of the pair. An exact
         // match needs no waiting, so it is tried on every answer.
+        let watchedAddon = autoPlayRelease?.addonName
+        if WatchedAddonPreference.isHolding(
+            name: watchedAddon, chips: model.sourceChips,
+            timeout: settings.player.streamAutoPlayTimeoutSeconds, moment: moment
+        ) { return }
+        let ordered = WatchedAddonPreference.ordered(model.orderedStreams, first: watchedAddon)
+        let watchedOnly = watchedAddon.map { WatchedAddonPreference.fromAddon(ordered, $0) } ?? []
+
         if settings.player.reuseBingeGroup, let release = autoPlayRelease,
-           let match = NextEpisodeSourceMatch.find(
-               in: model.orderedStreams,
+           let match = (watchedOnly.isEmpty ? nil : NextEpisodeSourceMatch.find(
+               in: watchedOnly, release: release, season: request.season, episode: request.episode
+           )) ?? NextEpisodeSourceMatch.find(
+               in: ordered,
                release: release,
                season: request.season,
                episode: request.episode
@@ -1128,7 +1141,7 @@ struct StreamsView: View {
             cacheCheckPending: model.isCheckingCache,
             directFlow: autoPlayFlowActive
         )
-        if step.select, let candidate = autoPlayCandidate() {
+        if step.select, let candidate = autoPlayCandidate(from: watchedOnly) ?? autoPlayCandidate(from: ordered) {
             didAutoPlay = true
             Task { await play(candidate, autoSelected: true) }
             return
@@ -1140,14 +1153,15 @@ struct StreamsView: View {
         }
     }
 
-    private func autoPlayCandidate() -> Stream? {
+    private func autoPlayCandidate(from streams: [Stream]) -> Stream? {
+        guard !streams.isEmpty else { return nil }
         guard settings.player.streamAutoPlayMode != .off else { return nil }
         // The chain reached an episode that release does not cover. Falling back to the ordinary
         // auto-play choice is a preference, because the alternative — stopping on the picker —
         // is what some viewers want rather than a different encode mid-season.
         guard autoPlayRelease == nil || settings.player.autoPlayNextEpisodeFallbackEnabled else { return nil }
         return StreamFilterEngine.autoPlayCandidate(
-            from: model.orderedStreams,
+            from: streams,
             attributes: model.attributes,
             mode: settings.player.streamAutoPlayMode,
             scope: autoPlayScope,

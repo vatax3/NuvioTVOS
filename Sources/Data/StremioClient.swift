@@ -213,6 +213,10 @@ struct MetaTrailerDTO: Decodable {
     var name: String?
     var ytId: String?
     var lang: String?
+    /// `meta.trailers` is an array of Stream Objects in the protocol, so it can carry a `url`.
+    var url: String?
+    var title: String?
+    var thumbnail: String?
 }
 
 struct MetaBehaviorHintsDTO: Decodable {
@@ -222,6 +226,10 @@ struct MetaBehaviorHintsDTO: Decodable {
 
 struct TrailerStreamDTO: Decodable {
     var ytId: String?
+    var url: String?
+    var title: String?
+    var name: String?
+    var thumbnail: String?
 }
 
 struct MetaPreviewDTO: Decodable {
@@ -769,7 +777,7 @@ enum StremioMapper {
             behaviorHints: dto.behaviorHints.map {
                 MetaBehaviorHints(defaultVideoId: $0.defaultVideoId, hasScheduledVideos: $0.hasScheduledVideos)
             },
-            trailers: (dto.trailers ?? []).map(trailer),
+            trailers: trailers(trailers: dto.trailers, streams: dto.trailerStreams),
             trailerYtIds: ytIds(trailers: dto.trailers, streams: dto.trailerStreams),
             sourceAddonBaseUrl: addonBaseUrl
         )
@@ -823,7 +831,7 @@ enum StremioMapper {
             behaviorHints: dto.behaviorHints.map {
                 MetaBehaviorHints(defaultVideoId: $0.defaultVideoId, hasScheduledVideos: $0.hasScheduledVideos)
             },
-            trailers: (dto.trailers ?? []).map(trailer),
+            trailers: trailers(trailers: dto.trailers, streams: dto.trailerStreams),
             seasonPosters: Optional(seasonPosters(extras, videos: videos)).flatMap { $0.isEmpty ? nil : $0 }
         )
     }
@@ -936,7 +944,28 @@ enum StremioMapper {
     }
 
     private static func trailer(from dto: MetaTrailerDTO) -> MetaTrailer {
-        MetaTrailer(source: dto.source, type: dto.type, name: dto.name, ytId: dto.ytId, lang: dto.lang)
+        MetaTrailer(
+            source: dto.source, type: dto.type, name: dto.name ?? dto.title, ytId: dto.ytId, lang: dto.lang,
+            url: dto.ytId?.nilIfBlank == nil ? directTrailerURL(dto.url) : nil, thumbnail: dto.thumbnail
+        )
+    }
+
+    /// Upstream's direct trailers (1.2.0-beta.6): `meta.trailers` and `meta.trailerStreams`
+    /// entries with an http(s) `url` and no YouTube id, as `MetaTrailer`s to play in the app.
+    static func trailers(trailers: [MetaTrailerDTO]?, streams: [TrailerStreamDTO]?) -> [MetaTrailer] {
+        var list = (trailers ?? []).map(trailer)
+        let known = Set(list.compactMap(\.url))
+        for stream in streams ?? [] where stream.ytId?.nilIfBlank == nil {
+            guard let url = directTrailerURL(stream.url), !known.contains(url) else { continue }
+            list.append(MetaTrailer(name: stream.title ?? stream.name, url: url, thumbnail: stream.thumbnail))
+        }
+        return list
+    }
+
+    private static func directTrailerURL(_ value: String?) -> String? {
+        guard let value = value?.trimmingCharacters(in: .whitespaces), let scheme = URL(string: value)?.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { return nil }
+        return value
     }
 
     private static func ytIds(trailers: [MetaTrailerDTO]?, streams: [TrailerStreamDTO]?) -> [String] {

@@ -37,6 +37,9 @@ struct DetailRequest: Hashable, Identifiable {
     var itemType: String
     var addonBaseUrl: String?
     var heroBackdropUrl: String?
+    /// The episode a Continue Watching card stood for, which the page opens focused on
+    /// (upstream's `DetailEntryEpisodeFocus`, df4f3317a).
+    var entryEpisodeVideoId: String? = nil
     var id: String { "\(itemType)|\(itemId)" }
 
     init(preview: MetaPreview) {
@@ -160,6 +163,9 @@ struct PlaybackRequest: Hashable, Identifiable {
     /// passes the position playing at that moment (upstream 520fb67cc). The saved progress can
     /// be five seconds behind and does not follow a seek back.
     var resumeAt: Double? = nil
+    /// An addon's direct trailer (`TrailerItem.directURL`): nothing is saved and nothing is
+    /// reported for it — no resume point, no scrobble, no addon player event.
+    var isTrailer = false
     var id: String { "\(videoId)|\(streamURL)" }
 }
 
@@ -265,8 +271,10 @@ final class Router {
 
     func push(_ route: Route) { path.append(route) }
 
-    func openDetail(_ preview: MetaPreview) {
-        push(.detail(DetailRequest(preview: preview)))
+    func openDetail(_ preview: MetaPreview, entryEpisodeVideoId: String? = nil) {
+        var request = DetailRequest(preview: preview)
+        request.entryEpisodeVideoId = entryEpisodeVideoId
+        push(.detail(request))
     }
 
     func openStreams(_ request: StreamRequest) {

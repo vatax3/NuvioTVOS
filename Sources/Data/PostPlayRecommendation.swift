@@ -91,16 +91,15 @@ enum PostPlayRecommendation {
     /// every film would look like it had an unmarked scene.
     static func tailWindowSeconds(
         mode: NextEpisodeThresholdMode,
-        percent: Int,
-        minutesBeforeEnd: Int,
+        percent: Double,
+        minutesBeforeEnd: Double,
         durationSeconds: Double
     ) -> Double {
         switch mode {
         case .percent:
-            let clamped = min(100, max(97, percent))
-            return (1 - Double(clamped) / 100) * durationSeconds
+            return (1 - NextEpisodeThreshold.halfStep(percent, in: NextEpisodeThreshold.percentRange) / 100) * durationSeconds
         case .minutesBeforeEnd:
-            return min(3.5, max(0, Double(minutesBeforeEnd))) * 60
+            return NextEpisodeThreshold.halfStep(minutesBeforeEnd, in: NextEpisodeThreshold.minutesRange) * 60
         }
     }
 

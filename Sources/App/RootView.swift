@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(AddonStore.self) private var addons
     @Environment(AppSettings.self) private var settings
     @Environment(LibraryStore.self) private var library
+    @Environment(LibraryBadgeStore.self) private var libraryBadges
     @Environment(CollectionStore.self) private var collections
     @Environment(PluginStore.self) private var plugins
     @Environment(ProfileStore.self) private var profiles
@@ -123,6 +124,21 @@ struct RootView: View {
             // Startup sync, the equivalent of Android's StartupSyncService. Runs after the addon
             // refresh so a pulled addon list lands on top of resolved manifests.
             syncAccount()
+        }
+        // The Trakt or MDBList set the poster badge reads, when that is the library source.
+        .task(id: "\(settings.effectiveLibrarySourceMode.rawValue)|\(settings.layout.showLibraryBadge)|\(router.selectedTab.rawValue)") {
+            await libraryBadges.refreshIfNeeded(settings: settings)
+        }
+        // `hide_calendar` while the Calendar is open: back to Home, as upstream navigates away.
+        .onChange(of: settings.layout.hideCalendar) { _, hidden in
+            if hidden, router.selectedTab == .calendar { router.select(.home) }
+        }
+        // Library statuses follow watch activity (`LibraryStatusAutomation`), after the same
+        // 1.5 s upstream waits for a burst of writes to settle.
+        .task(id: library.activityRevision) {
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled else { return }
+            library.applyAutomaticStatuses(threshold: settings.watchedThreshold)
         }
         // Playback closing is the moment watch progress is worth pushing.
         .onChange(of: router.playback == nil) { _, closed in

@@ -554,7 +554,7 @@
 "settings.playback.autoplay_next" = "Lire automatiquement l’épisode suivant";
 "settings.playback.trigger_on" = "Déclencher sur";
 "settings.playback.percentage_watched" = "Pourcentage visionné";
-"settings.playback.percentage_watched_sub" = "C’est aussi le seuil à partir duquel une vidéo compte comme terminée";
+"settings.playback.threshold_fallback_sub" = "Utilisé quand l’épisode n’a pas d’horodatage de générique de fin";
 "settings.playback.minutes_before_end" = "Minutes avant la fin";
 "settings.playback.keep_same_release" = "Garder la même version";
 "settings.playback.keep_same_release_sub" = "Lire l’épisode suivant depuis la source que vous regardiez déjà";
@@ -1567,3 +1567,24 @@
 "addon_tracking_consent.unchecked" = "Non coché";
 "addon_tracking_consent.cancel" = "Annuler";
 "addon_tracking_consent.install" = "Installer";
+
+/* Library statuses, library badge, premieres and calendar (upstream 1.2.0-beta.6 to beta.8) */
+"card.percent_watched" = "%@ %% vu";
+"library.status" = "Statut";
+"library.status.all" = "Tout";
+"library.status.completed" = "Terminé";
+"library.status.dropped" = "Abandonné";
+"library.status.on_hold" = "En pause";
+"library.status.plan_to_watch" = "À voir";
+"library.status.watching" = "En cours";
+"library_status.title" = "Statut dans la bibliothèque";
+"poster_options.library_status" = "Statut dans la bibliothèque…";
+"poster_options.library_status_current" = "Statut : %@";
+"settings.layout.hide_calendar" = "Masquer le calendrier";
+"settings.layout.hide_calendar_sub" = "Retirer le calendrier du menu";
+"settings.layout.library_badge" = "Badge « Dans la bibliothèque »";
+"settings.layout.library_badge_sub" = "Marquer d’un signet les affiches des titres de votre bibliothèque";
+"settings.layout.premieres_in_cw" = "Premières dans Continuer à regarder";
+"settings.layout.premieres_in_cw_sub" = "Le premier épisode des séries de votre bibliothèque pas encore commencées, autour de sa diffusion";
+"player.subtitles_off" = "Sous-titres désactivés";
+"player.subtitles_on" = "Sous-titres activés";

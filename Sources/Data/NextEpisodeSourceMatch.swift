@@ -23,6 +23,9 @@ enum NextEpisodeSourceMatch {
         var filename: String?
         var season: Int?
         var episode: Int?
+        /// The addon the episode that ended came from, which gets the first chance to supply the
+        /// next one (`WatchedAddonPreference`).
+        var addonName: String? = nil
 
         var isEmpty: Bool {
             bingeGroup?.nilIfBlank == nil && filename?.nilIfBlank == nil
@@ -230,5 +233,35 @@ enum NextEpisodeSourceMatch {
     /// of a season written `E3` becomes `E10`, not `E0`.
     private static func pad(_ number: Int, like original: String) -> String {
         String(format: "%0\(original.count)d", number)
+    }
+}
+
+/// Upstream's watched-addon preference for Play Next (1.2.0-beta.7: 30679a2f2, 10f645cc6,
+/// b8dee2d9c), active only with *Prefer binge group*: the addon the ending episode came from is
+/// ordered first, its streams are tried first — a filename match from another addon must not beat
+/// it — and the early pick waits for it to answer, but never past the auto-play timeout.
+enum WatchedAddonPreference {
+    /// `isFromAddon`.
+    static func fromAddon(_ streams: [Stream], _ name: String) -> [Stream] {
+        streams.filter { $0.addonName == name }
+    }
+
+    /// `orderAddonStreams(firstAddonName:)`: the watched addon's streams ahead of every source.
+    static func ordered(_ streams: [Stream], first name: String?) -> [Stream] {
+        guard let name = name?.nilIfBlank else { return streams }
+        let first = fromAddon(streams, name)
+        guard !first.isEmpty else { return streams }
+        return first + streams.filter { $0.addonName != name }
+    }
+
+    /// `holdForWatchedAddon`: while the watched addon is still searching, nothing is picked on an
+    /// arrival — only until the bounded wait ends, and never with an instant (0) timeout.
+    static func isHolding(
+        name: String?, chips: [SourceChip], timeout: Int, moment: StreamAutoPlayPolicy.Moment
+    ) -> Bool {
+        guard let name = name?.nilIfBlank, timeout != 0, moment == .arrival,
+              let chip = chips.first(where: { $0.name == name })
+        else { return false }
+        return chip.status == .loading
     }
 }

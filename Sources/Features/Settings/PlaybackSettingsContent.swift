@@ -626,20 +626,23 @@ struct PlaybackSettingsContent: View {
                         selection: $player.nextEpisodeThresholdMode
                     )
                     switch player.nextEpisodeThresholdMode {
+                    // Half steps, as upstream's slider: the stepper counts halves (194–200 is
+                    // 97–100 %), the store keeps the float both apps share.
                     case .percent:
                         SettingsStepperRow(
                             title: L10n.text("settings.playback.percentage_watched", fallback: "Percentage watched"),
-                            subtitle: L10n.text("settings.playback.percentage_watched_sub", fallback: "Also the point a video counts as finished"),
-                            value: $player.nextEpisodeThresholdPercent,
-                            range: 50...100,
-                            format: { "\($0)%" }
+                            subtitle: L10n.text("settings.playback.threshold_fallback_sub", fallback: "Used when the episode has no outro timestamp"),
+                            value: halfSteps($player.nextEpisodeThresholdPercent),
+                            range: 194...200,
+                            format: { "\(Self.halfStepLabel($0))%" }
                         )
                     case .minutesBeforeEnd:
                         SettingsStepperRow(
                             title: L10n.text("settings.playback.minutes_before_end", fallback: "Minutes before end"),
-                            value: $player.nextEpisodeThresholdMinutesBeforeEnd,
-                            range: 1...15,
-                            format: { "\($0) min" }
+                            subtitle: L10n.text("settings.playback.threshold_fallback_sub", fallback: "Used when the episode has no outro timestamp"),
+                            value: halfSteps($player.nextEpisodeThresholdMinutesBeforeEnd),
+                            range: 0...7,
+                            format: { "\(Self.halfStepLabel($0)) min" }
                         )
                     }
                     SettingsToggle(
@@ -754,6 +757,16 @@ struct PlaybackSettingsContent: View {
                 )
             }
         }
+    }
+
+    /// A half-step float seen as a count of halves, for the integer stepper.
+    private func halfSteps(_ value: Binding<Double>) -> Binding<Int> {
+        Binding(get: { Int((value.wrappedValue * 2).rounded()) }, set: { value.wrappedValue = Double($0) / 2 })
+    }
+
+    /// `formatHalfStepValue`: "99", "99.5".
+    static func halfStepLabel(_ halves: Int) -> String {
+        halves % 2 == 0 ? "\(halves / 2)" : "\(halves / 2).5"
     }
 }
 

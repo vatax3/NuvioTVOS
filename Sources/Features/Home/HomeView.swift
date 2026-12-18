@@ -65,7 +65,7 @@ struct HomeView: View {
         // the never-started library series whose schedule is due are looked up.
         .task {
             try? await Task.sleep(for: .seconds(5))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, settings.layout.showPremieresInContinueWatching else { return }
             calendar.activate(CalendarSources.scope(account: account, profiles: profiles))
             let due = calendar.premiereRefreshIds(CalendarSources.premiereCandidates(library: library, simkl: simklAccount))
             calendar.refresh({ [library, simklAccount, calendar, addons, account, profiles] in
@@ -177,9 +177,10 @@ struct HomeRailList: View {
                 sort: mode,
                 withinDays: settings.tracking.continueWatchingDaysCap,
                 nextUp: settings.nextUpOptions,
-                premieres: CalendarSources.premiereEntries(
-                    calendar: calendar, library: library, simkl: simkl, settings: settings
-                )
+                // `show_premieres_in_cw` (1.2.0-beta.6) off: no premiere cards at all.
+                premieres: settings.layout.showPremieresInContinueWatching
+                    ? CalendarSources.premiereEntries(calendar: calendar, library: library, simkl: simkl, settings: settings)
+                    : []
             ),
             mode: mode
         )
@@ -327,7 +328,7 @@ struct HomeRailList: View {
     /// chose it — for every card, or only for an episode that has not aired.
     private func openContinueWatching(_ entry: ContinueWatchingEntry) {
         switch library.selectionTarget(for: entry, action: settings.layout.continueWatchingClickAction) {
-        case .details(let preview): router.openDetail(preview)
+        case .details(let preview): router.openDetail(preview, entryEpisodeVideoId: entry.progress.season == nil ? nil : entry.progress.videoId)
         case .streams(let request):
             library.cache(entry.preview)
             router.openStreams(request)

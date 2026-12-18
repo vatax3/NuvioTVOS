@@ -179,6 +179,10 @@ struct MetaTrailer: Codable, Hashable, Sendable {
     var name: String?
     var ytId: String?
     var lang: String?
+    /// A Stream Object's direct `url` with no YouTube id (upstream 3044356ea, f6f315c52): played
+    /// here in the app, where a YouTube trailer can only be handed to the YouTube app.
+    var url: String? = nil
+    var thumbnail: String? = nil
 }
 
 struct MetaBehaviorHints: Codable, Hashable, Sendable {
@@ -350,8 +354,9 @@ struct MetaPreview: Codable, Hashable, Identifiable, Sendable {
     /// Upstream's `isWatchedAsOneItem` (1.2.0-beta.1): every type that is not a show — series,
     /// tv, anime — is watched as one item, as a film is. A YouTube add-on's "youtube" items had
     /// no "Mark as watched" at all, since only films were offered it.
+    /// `show` and `tvshow` joined the list in 1.2.0-beta.7 (0dcdffd53, `isSeriesLikeType`).
     var isWatchedAsOneItem: Bool {
-        !["series", "tv", "anime"].contains(apiType.lowercased())
+        !LibraryStatusRules.isSeriesLike(apiType)
     }
 }
 
@@ -490,6 +495,24 @@ struct Meta: Codable, Hashable, Identifiable, Sendable {
 
     var apiType: String { type.apiString(fallback: rawType) }
     var backdropUrl: String? { background ?? landscapePoster ?? poster }
+
+    /// Upstream's `hasNumberedEpisodes`.
+    var hasNumberedEpisodes: Bool { videos.contains { $0.season != nil || $0.episode != nil } }
+
+    /// Upstream's `withEpisodesFrom`: this page, with `source`'s episodes and whatever of its
+    /// artwork and identity this one left blank.
+    func withEpisodes(from source: Meta) -> Meta {
+        var merged = self
+        if merged.name.isEmpty { merged.name = source.name }
+        merged.poster = merged.poster?.nilIfBlank ?? source.poster
+        merged.background = merged.background?.nilIfBlank ?? source.background
+        merged.logo = merged.logo?.nilIfBlank ?? source.logo
+        merged.description = merged.description?.nilIfBlank ?? source.description
+        merged.imdbId = merged.imdbId?.nilIfBlank ?? source.imdbId
+        merged.videos = source.videos
+        merged.seasonPosters = (source.seasonPosters ?? [:]).merging(merged.seasonPosters ?? [:]) { _, own in own }
+        return merged
+    }
 
     /// Port of `Meta.watchableEpisodes()` — drops specials and not-yet-released seasons.
     /// `includeUnaired` is the `show_unaired_next_up` preference: with it on, episodes that

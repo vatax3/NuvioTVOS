@@ -3,12 +3,12 @@
 Nuvio for Apple TV is a port of [NuvioMedia/NuvioTV](https://github.com/NuvioMedia/NuvioTV), the
 Android TV app. This file records how far the port has been reconciled against it.
 
-**Reconciled through: `1.2.0-beta.5` (2026-12-04).**
+**Reconciled through: `1.2.0-beta.8` (2026-12-17).**
 
 > The per-release tables below stop at `0.8.9-beta`. Everything after it is reconciled in
 > [PARITY-AUDIT.md](PARITY-AUDIT.md), window by window — 0.8.12-beta, 1.0.0 and 1.1.0-beta.2 each
 > have a section there with the same three verdicts, as do 1.1.0-beta.5, 1.1.0-beta.7,
-> 1.1.0-beta.8, 1.1.0-beta.9, 1.1.0-beta.11, 1.1.0-beta.12, 1.1.0-beta.13, 1.1.0, 1.2.0-beta.1, 1.2.0-beta.3, 1.2.0-beta.4 and 1.2.0-beta.5. The tables were not backfilled because two
+> 1.1.0-beta.8, 1.1.0-beta.9, 1.1.0-beta.11, 1.1.0-beta.12, 1.1.0-beta.13, 1.1.0, 1.2.0-beta.1, 1.2.0-beta.3, 1.2.0-beta.4, 1.2.0-beta.5 and 1.2.0-beta.8. The tables were not backfilled because two
 > documents answering one question is how a status goes stale, which this project has now had
 > happen three times. **This file owns the marker and the pre-0.8.9 history; the audit owns
 > everything since.**
@@ -17,7 +17,7 @@ That sentence is the whole point of this file, and it is deliberately not "we ha
 features as 0.8.7". A shared version number would claim an equality that cannot exist: roughly a
 third of every upstream release is ExoPlayer, Compose or Android TV platform work with no tvOS
 counterpart. What is claimed here is narrower and checkable — **every upstream release up to and
-including 1.2.0-beta.5 has been read, and each change in it was ported, judged not applicable, or
+including 1.2.0-beta.8 has been read, and each change in it was ported, judged not applicable, or
 declined for a stated reason.**
 
 The two version lines are therefore independent. Ours is `1.0.x`; theirs is `1.1.x-beta`. They
@@ -160,4 +160,5 @@ The same verdict, for the three windows the audit covers. Each is argued at leng
 | **Laskco's libass fork** | 1.2.0-beta.4 | It replaces the libass inside ExoPlayer's ASS renderer for armeabi-v7a televisions. Ours is mpvkit's; revisit if heavy typesetting stutters on an Apple TV HD. |
 | **Retrying playback with a non-browser User-Agent on 428/403** | 1.2.0-beta.5 | Upstream's mpv sends a Chrome agent by default and the retry exists for servers that refuse it; ours sends libmpv's own, so only an addon-supplied browser agent could trigger it, which would need mpv's HTTP status read from its log. Port it the day a report names it. |
 | **Per-episode IMDb scores on the ratings tab** | backlog, 1.0.76 | Their backend's private contract: `SeriesGraphApi` reads `api/shows/{tmdbId}/season-ratings` from a base URL kept as a build secret (`IMDB_RATINGS_API_BASE_URL`). Our episode ratings come from TMDB and the addon's metadata. |
+| **Subtitle sync panel** | 1.2.0-beta.7 | The panel shows and steers AutoSync's match for a subtitle; with AutoSync declined it has nothing to show. The long-press subtitle toggle that shipped beside it is ported. |
 | **Their accessibility pass** | 1.1.0-beta.9 | Not refused: deferred to an audit of its own. Ours has about sixteen VoiceOver labels and no announcements, so their fixes (duplicate descriptions, merged overlays) answer problems one step past where we are. |

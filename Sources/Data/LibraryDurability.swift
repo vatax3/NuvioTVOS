@@ -20,6 +20,10 @@ struct LibraryEntryRef: Codable, Hashable, Identifiable, Sendable {
     var rawType: String
     var name: String
     var addedAt: Date
+    /// The status is the viewer's own choice and cannot be fetched again either, so it is kept
+    /// with the identity. Optional, so refs written before statuses decode unchanged.
+    var status: LibraryStatus?
+    var statusUpdatedAt: Int64?
 
     init(_ item: SavedLibraryItem) {
         rowKey = item.preview.rowKey
@@ -27,6 +31,8 @@ struct LibraryEntryRef: Codable, Hashable, Identifiable, Sendable {
         rawType = item.preview.rawType
         name = item.preview.name
         addedAt = item.addedAt
+        status = item.status
+        statusUpdatedAt = item.statusUpdatedAt
     }
 
     /// The entry as the library screen can draw it, with whatever artwork survived.
@@ -42,7 +48,9 @@ struct LibraryEntryRef: Codable, Hashable, Identifiable, Sendable {
                 rawType: rawType,
                 name: name
             ),
-            addedAt: addedAt
+            addedAt: addedAt,
+            status: status,
+            statusUpdatedAt: statusUpdatedAt
         )
     }
 }

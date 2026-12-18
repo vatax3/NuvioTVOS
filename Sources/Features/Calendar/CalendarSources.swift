@@ -30,7 +30,8 @@ enum CalendarSources {
                 CalendarTargets.LibrarySeries(
                     target: target(preview),
                     listedAt: library.library.first { $0.preview.rowKey == preview.rowKey }?.addedAt ?? .distantPast,
-                    releaseInfo: preview.releaseInfo
+                    releaseInfo: preview.releaseInfo,
+                    localStatus: library.libraryItem(for: preview)?.effectiveStatus
                 )
             }
         let byImdb = Dictionary(
@@ -79,7 +80,10 @@ enum CalendarSources {
     static func premiereCandidates(library: LibraryStore, simkl: SimklAccountStore) -> [CalendarTarget] {
         CalendarTargets.premiereCandidates(
             library: librarySeries(library: library, simkl: simkl),
-            startedIds: Set(library.progress.values.map(\.contentId)),
+            // A series is started under its own id or under the one its episode ids carry
+            // (upstream's `progressSeriesIds`, 32ddc0a45).
+            startedIds: Set(library.progress.values.map(\.contentId))
+                .union(library.progress.values.compactMap { CalendarPremieres.videoSeriesId($0.videoId) }),
             currentYear: Calendar.current.component(.year, from: Date())
         )
     }
@@ -116,7 +120,7 @@ enum CalendarSources {
     }
 
     /// Upstream's `libraryPremiereCards` (6ecf6c65): a library series never started, offered
-    /// S01E01 from seven days before it airs (when unaired episodes are shown) until sixty days
+    /// S01E01 from seven days before it airs (when unaired episodes are shown) until seven days
     /// after. It sorts by its air date once aired, and last before that, as theirs does.
     static func premiereEntries(
         calendar: CalendarStore, library: LibraryStore, simkl: SimklAccountStore,

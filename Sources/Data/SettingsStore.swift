@@ -1,6 +1,12 @@
 import SwiftUI
 import Observation
 
+/// Where a video counts as watched: upstream's `WatchProgress.COMPLETED_THRESHOLD`. A tracking
+/// source with its own threshold can raise it (`AppSettings.watchedThreshold`), never lower it.
+enum WatchedThreshold {
+    static let standard: Double = 0.90
+}
+
 // MARK: - Layout modes (port of HomeLayout / ExperienceMode / ContinueWatchingCardStyle)
 
 enum HomeLayout: String, SettingsOption {
@@ -161,11 +167,20 @@ final class AppSettings {
     /// While Simkl is the progress source, raised to where Simkl counts a watch, so the account and
     /// this device agree on what is finished (upstream's `localCompletionThresholdFor`). The credits
     /// marker is per playback and is left to the player.
+    ///
+    /// The base is upstream's fixed `COMPLETED_THRESHOLD`, not the next-episode setting: until
+    /// 1.0.78 the two were one number here, so moving when the next-episode card appears also
+    /// moved when a title counted as watched, and the shared key made each app read the other's
+    /// choice for a different purpose. MDBList raises it as Simkl does since 1.2.0-beta.8
+    /// (f343c42b3, `localCompletionThresholdFor`).
     var watchedThreshold: Double {
-        SimklCompletion.localThreshold(
-            base: player.watchedThresholdFraction,
-            simklPercent: effectiveWatchProgressSource == .simkl ? Double(tracking.simklWatchedThresholdPercent) : nil
-        )
+        let sourcePercent: Double?
+        switch effectiveWatchProgressSource {
+        case .simkl: sourcePercent = Double(tracking.simklWatchedThresholdPercent)
+        case .mdblist: sourcePercent = Double(tracking.mdbListWatchedThresholdPercent)
+        default: sourcePercent = nil
+        }
+        return SimklCompletion.localThreshold(base: WatchedThreshold.standard, simklPercent: sourcePercent)
     }
 
     // MARK: Tracking sources

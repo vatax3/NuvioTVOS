@@ -37,6 +37,13 @@ enum DebridFileSelection {
             let matches = matchingFiles(playable, paths: paths, name: name)
             if !matches.isEmpty { return matches.count == 1 ? matches[0] : nil }
         }
+        // Some addons send the release or folder name without an extension (MediaFusion). Tried
+        // only after every hint failed the strict rules, so a loose first hint cannot shadow an
+        // exact second one (upstream ce698fc63, 8c5d303cb).
+        for name in names {
+            let matches = matchingReleaseName(playable, paths: paths, name: name)
+            if !matches.isEmpty { return matches.count == 1 ? matches[0] : nil }
+        }
 
         let pattern = episodePattern(season: season, episode: episode)
         if let pattern {
@@ -84,6 +91,33 @@ enum DebridFileSelection {
             }
         }
         return []
+    }
+
+    /// `matchingReleaseName`: the hint against each file with a known video extension removed —
+    /// the whole path when the hint names a folder, the file name otherwise.
+    private static func matchingReleaseName(_ files: [Int], paths: [String], name: String) -> [Int] {
+        for normalizesAmpersand in [false, true] {
+            let transform: (String) -> String = normalizesAmpersand ? normalizeAmpersandConjunction : { $0 }
+            let release = transform(name)
+            for ignoreCase in [false, true] {
+                let matches = files.filter { index in
+                    let file = transform(removingVideoExtension(normalizedPath(paths[index])))
+                    if release.contains("/") {
+                        return equals(file, release, ignoreCase: ignoreCase)
+                            || hasSuffix(file, "/" + release, ignoreCase: ignoreCase)
+                    }
+                    return equals(lastComponent(file), release, ignoreCase: ignoreCase)
+                }
+                if !matches.isEmpty { return matches }
+            }
+        }
+        return []
+    }
+
+    private static func removingVideoExtension(_ path: String) -> String {
+        let ext = (path as NSString).pathExtension
+        guard !ext.isEmpty, videoExtensions.contains(ext.lowercased()) else { return path }
+        return String(path.dropLast(ext.count + 1))
     }
 
     private static func normalizedPath(_ path: String) -> String {

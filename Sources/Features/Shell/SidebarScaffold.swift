@@ -42,7 +42,14 @@ struct SidebarScaffold<Content: View>: View {
     /// Discover only earns a nav entry when the viewer put it there; the other two placements
     /// either fold it into Search or drop it entirely.
     private var tabs: [RootTab] {
-        RootTab.allCases.filter { $0 != .discover || settings.layout.discoverLocation == .sidebar }
+        RootTab.allCases.filter { tab in
+            switch tab {
+            case .discover: return settings.layout.discoverLocation == .sidebar
+            // `hide_calendar` (1.2.0-beta.6).
+            case .calendar: return !settings.layout.hideCalendar
+            default: return true
+            }
+        }
     }
 
     /// `modern_sidebar_enabled` off means the classic always-open rail: no pill, no bloom.

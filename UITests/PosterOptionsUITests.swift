@@ -56,6 +56,14 @@ final class PosterOptionsUITests: XCTestCase {
             XCUIRemote.shared.press(button)
             usleep(500_000)
         }
+        // Library has a second chip row above the grid since 1.0.78 (the library statuses), and
+        // the presses above end along it: back to its start, then down into the grid.
+        // Six status chips: five to the left is the row's start, one more would be the sidebar.
+        for button in Array(repeating: XCUIRemote.Button.left, count: 5) + [.down, .down, .down] {
+            if card.hasFocus { break }
+            XCUIRemote.shared.press(button)
+            usleep(400_000)
+        }
         XCTAssertTrue(card.hasFocus, "the card should be focusable", file: file, line: line)
 
         XCUIRemote.shared.press(.select, forDuration: holdDuration)

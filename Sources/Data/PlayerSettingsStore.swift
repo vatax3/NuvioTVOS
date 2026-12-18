@@ -362,7 +362,7 @@ final class PlayerSettingsStore: PreferenceStore {
 
     /// `SubtitleFonts.default`, `.serif`, `.mono`, or an imported font's `custom-<uuid>`.
     var subtitleFontId: String {
-        get { string("subtitle_font_id", default: SubtitleFonts.defaultId) }
+        get { SubtitleFontStore.shared.currentId(string("subtitle_font_id", default: SubtitleFonts.defaultId)) }
         set { setString("subtitle_font_id", newValue) }
     }
 
@@ -457,7 +457,7 @@ final class PlayerSettingsStore: PreferenceStore {
     }
 
     var assSubtitleFontId: String {
-        get { string("ass_subtitle_font_id", default: SubtitleFonts.defaultId) }
+        get { SubtitleFontStore.shared.currentId(string("ass_subtitle_font_id", default: SubtitleFonts.defaultId)) }
         set { setString("ass_subtitle_font_id", newValue) }
     }
 
@@ -646,14 +646,30 @@ final class PlayerSettingsStore: PreferenceStore {
         set { setOption("next_episode_threshold_mode", newValue) }
     }
 
-    var nextEpisodeThresholdPercent: Int {
-        get { int("next_episode_threshold_percent_v2", default: 95) }
-        set { setInt("next_episode_threshold_percent_v2", newValue) }
+    /// Upstream's `next_episode_threshold_percent_v2`: a float in half steps, 97–100, 99 by
+    /// default (`normalizeHalfStep`). It only times the next-episode card; when a video counts as
+    /// watched is `WatchedThreshold.standard`. Until 1.0.78 this was an `Int` from 50 to 100 that
+    /// also decided "watched", under the same key, so each app read the other's choice for a
+    /// different purpose. A stored `Int` from then is read and clamped into the range.
+    var nextEpisodeThresholdPercent: Double {
+        get { NextEpisodeThreshold.percent(storedNumber("next_episode_threshold_percent_v2")) }
+        set { setDouble("next_episode_threshold_percent_v2", NextEpisodeThreshold.percent(newValue)) }
     }
 
-    var nextEpisodeThresholdMinutesBeforeEnd: Int {
-        get { int("next_episode_threshold_minutes_before_end_v2", default: 2) }
-        set { setInt("next_episode_threshold_minutes_before_end_v2", newValue) }
+    /// `next_episode_threshold_minutes_before_end_v2`: half steps, 0–3.5, 2 by default.
+    var nextEpisodeThresholdMinutesBeforeEnd: Double {
+        get { NextEpisodeThreshold.minutes(storedNumber("next_episode_threshold_minutes_before_end_v2")) }
+        set { setDouble("next_episode_threshold_minutes_before_end_v2", NextEpisodeThreshold.minutes(newValue)) }
+    }
+
+    /// A number stored as either `Double` or the `Int` older builds wrote.
+    private func storedNumber(_ key: String) -> Double? {
+        switch storedValue(key) {
+        case let value as Double: return value
+        case let value as Int: return Double(value)
+        case let value as NSNumber: return value.doubleValue
+        default: return nil
+        }
     }
 
     // MARK: - Link reuse
@@ -757,20 +773,17 @@ final class PlayerSettingsStore: PreferenceStore {
 
     // MARK: - Derived
 
-    /// Fraction of a video that counts as "finished" for watched state and Continue Watching.
-    var watchedThresholdFraction: Double {
-        Double(nextEpisodeThresholdPercent) / 100.0
-    }
-
-    /// Returns true when playback at `position` of `duration` should trigger the next episode.
-    func shouldAdvanceToNextEpisode(position: Double, duration: Double) -> Bool {
-        guard duration > 0 else { return false }
-        switch nextEpisodeThresholdMode {
-        case .percent:
-            return position / duration >= Double(nextEpisodeThresholdPercent) / 100.0
-        case .minutesBeforeEnd:
-            return (duration - position) <= Double(nextEpisodeThresholdMinutesBeforeEnd) * 60
-        }
+    /// Returns true when playback at `position` of `duration` should trigger the next episode:
+    /// upstream's `shouldShowNextEpisodeCard`, outros included (see `NextEpisodeThreshold`).
+    func shouldAdvanceToNextEpisode(
+        position: Double, duration: Double, segments: [SkipSegment] = []
+    ) -> Bool {
+        NextEpisodeThreshold.shouldShowCard(
+            position: position, duration: duration, segments: segments,
+            mode: nextEpisodeThresholdMode,
+            percent: nextEpisodeThresholdPercent,
+            minutesBeforeEnd: nextEpisodeThresholdMinutesBeforeEnd
+        )
     }
 
     /// How early to warm the next episode's source list.
@@ -788,12 +801,83 @@ final class PlayerSettingsStore: PreferenceStore {
     /// for minutes before the warm began — which is precisely what the prefetch exists to
     /// prevent. So the card's own rule is asked **one lead ahead**, and the flat lead stays as a
     /// floor for a percentage threshold that lands later than it.
-    func shouldPrefetchNextEpisode(position: Double, duration: Double) -> Bool {
+    func shouldPrefetchNextEpisode(
+        position: Double, duration: Double, segments: [SkipSegment] = []
+    ) -> Bool {
         guard duration > 0 else { return false }
         if duration - position <= nextEpisodePrefetchLead { return true }
         return shouldAdvanceToNextEpisode(
-            position: position + nextEpisodePrefetchLead, duration: duration
+            position: position + nextEpisodePrefetchLead, duration: duration, segments: segments
         )
+    }
+}
+
+/// When the next-episode card appears: upstream's `PlayerNextEpisodeRules.shouldShowNextEpisodeCard`
+/// and the ranges its settings are read in (`normalizeHalfStep`).
+///
+/// With IntroDB outro data the card follows the outro rather than the percentage — at the outro's
+/// start when the outro runs to the end of the file, at the viewer's threshold when there is more
+/// than that after it (a scene, a preview). That rule is older than 0.8.9 upstream and was never
+/// ported: here the card ignored outros until 1.0.78. An outro starting after this file ends comes
+/// from a longer release and is ignored (7154bd05f). Post-credits scenes are not considered: on
+/// series they are only ever inferred, which this port declines (`PostCreditsScene`).
+enum NextEpisodeThreshold {
+    static let percentRange: ClosedRange<Double> = 97...100
+    static let defaultPercent: Double = 99
+    static let minutesRange: ClosedRange<Double> = 0...3.5
+    static let defaultMinutes: Double = 2
+    /// `END_OF_VIDEO_EPSILON_MS`.
+    static let endOfVideoEpsilon: Double = 1
+
+    static func percent(_ value: Double?) -> Double {
+        halfStep(value ?? defaultPercent, in: percentRange)
+    }
+
+    static func minutes(_ value: Double?) -> Double {
+        halfStep(value ?? defaultMinutes, in: minutesRange)
+    }
+
+    /// `normalizeHalfStep`: to the nearest half, inside the range.
+    static func halfStep(_ value: Double, in range: ClosedRange<Double>) -> Double {
+        guard value.isFinite else { return range.upperBound }
+        return min(range.upperBound, max(range.lowerBound, (value * 2).rounded() / 2))
+    }
+
+    static func shouldShowCard(
+        position: Double,
+        duration: Double,
+        segments: [SkipSegment],
+        mode: NextEpisodeThresholdMode,
+        percent: Double,
+        minutesBeforeEnd: Double
+    ) -> Bool {
+        // A duration below the current position is not a valid end-of-video signal.
+        if duration > 0, position > duration + endOfVideoEpsilon { return false }
+        guard duration > 0 else { return false }
+        let percent = halfStep(percent, in: percentRange)
+        let minutes = halfStep(minutesBeforeEnd, in: minutesRange)
+
+        func userThresholdReached() -> Bool {
+            switch mode {
+            case .percent: return position / duration >= percent / 100
+            case .minutesBeforeEnd: return duration - position <= minutes * 60
+            }
+        }
+
+        let outros = segments.filter { $0.kind == .outro && $0.start.isFinite && $0.start < duration }
+        guard !outros.isEmpty, let latestEnd = outros.map(\.end).max(),
+              let earliestStart = outros.map(\.start).min()
+        else { return userThresholdReached() }
+
+        let userThresholdFromEnd: Double
+        switch mode {
+        case .percent: userThresholdFromEnd = (1 - percent / 100) * duration
+        case .minutesBeforeEnd: userThresholdFromEnd = minutes * 60
+        }
+        // Something follows the outro that is longer than the viewer's window: let it play.
+        if duration - latestEnd > userThresholdFromEnd { return userThresholdReached() }
+        // The outro runs to the end: the card comes with it.
+        return position >= earliestStart
     }
 }
 

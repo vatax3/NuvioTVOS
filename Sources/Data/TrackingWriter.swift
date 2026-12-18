@@ -154,10 +154,14 @@ final class TrackingWriteService {
         if type == .series, let numbering, let s = season, let e = episode {
             switch provider {
             case .trakt:
-                let numbers = await EpisodeNumbering.shared.traktNumbers(
+                guard let numbers = await EpisodeNumbering.shared.traktWriteNumbers(
                     season: s, episode: e, videoId: videoId, imdbId: imdbId, source: numbering,
                     clientId: settings.tracking.traktClientId, token: settings.tracking.traktAccessToken
-                )
+                ) else {
+                    // Upstream fails the mark rather than writing the addon's numbers.
+                    lastResult = .remoteFailed(provider, reason: TrackingWriteError.notRecognised.message)
+                    return
+                }
                 serviceSeason = numbers.season
                 serviceEpisode = numbers.episode
             case .mdblist:

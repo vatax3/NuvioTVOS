@@ -120,6 +120,26 @@ final class LayoutSettingsStore: PreferenceStore {
         set { setBool("poster_labels_enabled", newValue) }
     }
 
+    /// `show_premieres_in_cw` (upstream 1.2.0-beta.6, 32ddc0a45): premieres of library series in
+    /// Continue Watching. On by default.
+    var showPremieresInContinueWatching: Bool {
+        get { bool("show_premieres_in_cw", default: true) }
+        set { setBool("show_premieres_in_cw", newValue) }
+    }
+
+    /// `hide_calendar` (upstream 1.2.0-beta.6, 32ddc0a45): the Calendar left out of the menu.
+    var hideCalendar: Bool {
+        get { bool("hide_calendar", default: false) }
+        set { setBool("hide_calendar", newValue) }
+    }
+
+    /// `show_library_badge` (upstream 1.2.0-beta.6, 86208c8e6): a bookmark on the posters of titles
+    /// in the library. On by default.
+    var showLibraryBadge: Bool {
+        get { bool("show_library_badge", default: true) }
+        set { setBool("show_library_badge", newValue) }
+    }
+
     /// `calendar_view_mode` (upstream 1.2.0-beta.5): Month or Agenda, stored by name.
     var calendarViewMode: CalendarViewMode {
         get { CalendarViewMode(rawValue: string("calendar_view_mode", default: CalendarViewMode.month.rawValue)) ?? .month }

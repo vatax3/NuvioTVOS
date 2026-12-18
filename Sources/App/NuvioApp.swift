@@ -83,6 +83,7 @@ private struct ProfileScopedRoot: View {
     @State private var simklAccount = SimklAccountStore()
     @State private var calendar = CalendarStore()
     @State private var rewatchConsent = SimklRewatchConsent()
+    @State private var libraryBadges = LibraryBadgeStore()
 
     var body: some View {
         RootView()
@@ -107,6 +108,7 @@ private struct ProfileScopedRoot: View {
             .environment(simklAccount)
             .environment(calendar)
             .environment(rewatchConsent)
+            .environment(libraryBadges)
             .environment(\.nuvioColors, settings.app.colors)
             .environment(\.nuvioFont, settings.app.font)
     }

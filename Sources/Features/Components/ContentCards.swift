@@ -9,6 +9,8 @@ struct ContentCard: View {
     @Environment(Router.self) private var router
     @Environment(LibraryStore.self) private var library
     @Environment(AppSettings.self) private var settings
+    @Environment(LibraryBadgeStore.self) private var libraryBadges
+    @Environment(SimklAccountStore.self) private var simklAccount
 
     let item: MetaPreview
     /// Left nil, the card reads it from the library (`LibraryStore.isTitleWatched`), as every
@@ -134,6 +136,8 @@ struct ContentCard: View {
 
             if showsWatched {
                 watchedBadge
+            } else if showsInLibrary {
+                libraryBadge
             }
         }
         .frame(width: cardWidth, height: baseHeight)
@@ -176,6 +180,25 @@ struct ContentCard: View {
 
     private var showsWatched: Bool {
         isWatched ?? library.isTitleWatched(item, threshold: settings.watchedThreshold)
+    }
+
+    /// Upstream's `LibraryMarker` (1.2.0-beta.6, adacacac6): a bookmark where the watched check
+    /// goes, for a title in the library that is not watched. See `LibraryBadgeStore`.
+    private var showsInLibrary: Bool {
+        libraryBadges.contains(item, library: library, settings: settings, simkl: simklAccount)
+    }
+
+    private var libraryBadge: some View {
+        Image(systemName: "bookmark.fill")
+            .font(.system(size: dp(11), weight: .bold))
+            .foregroundStyle(colors.secondary == ThemeColors.white.secondary ? .black : .white)
+            .frame(width: dp(21), height: dp(21))
+            .background(colors.secondary, in: Circle())
+            .padding(.top, NuvioTheme.spacing.sm)
+            .padding(.trailing, NuvioTheme.spacing.sm)
+            // No label of its own: inside the card's button it would split the button's
+            // accessibility element, as the watched check is careful not to.
+            .accessibilityHidden(true)
     }
 
     private var watchedBadge: some View {

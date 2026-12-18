@@ -136,6 +136,9 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
     /// Android flashes the new picture mode as a pill instead of opening a menu, so the aspect
     /// button can be pressed repeatedly while watching the picture change.
     @State private var aspectFlash: String?
+    /// The track a held subtitles button turned off, to turn back on (`subtitleBeforeToggleOff`).
+    @State private var subtitleBeforeToggleOff: Int64?
+    @State private var swallowsSubtitlesPress = false
     @State private var aspectFlashTask: Task<Void, Never>?
     /// Focus lands on Pause when the transport appears, and moves between the progress bar and
     /// the buttons from there — the same two stops the Android control row has.
@@ -898,7 +901,20 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
         }
 
         if !engine.subtitleTracks.isEmpty {
-            controlButton("captions.bubble", label: L10n.text("player.subtitles"), focus: .control("subtitles")) { picker = .subtitles }
+            controlButton("captions.bubble", label: L10n.text("player.subtitles"), focus: .control("subtitles")) {
+                if swallowsSubtitlesPress {
+                    swallowsSubtitlesPress = false
+                    return
+                }
+                picker = .subtitles
+            }
+            // Upstream's hold on the CC button (1.2.0-beta.7, b30a033ba): subtitles off, and back
+            // on to the same track.
+            // The chrome's own focus, not `onFocusChange`: a second `.focused` binding on this
+            // button would take it out of `controlFocus`, which every walk of the row relies on.
+            .onSelectHold(isFocused: controlFocus == .control("subtitles"), swallowsNextPress: $swallowsSubtitlesPress) {
+                toggleSubtitles()
+            }
         }
         if !engine.audioTracks.isEmpty {
             controlButton("speaker.wave.2.fill", label: L10n.text("player.audio"), focus: .control("audio")) { picker = .audio }
@@ -1106,6 +1122,37 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
         let mode = engine.aspectMode.next
         engine.setAspectMode(mode)
         aspectFlash = mode.label
+        aspectFlashTask?.cancel()
+        aspectFlashTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            withAnimation(NuvioMotion.quickTween) { aspectFlash = nil }
+        }
+    }
+
+    /// `toggleSubtitlesFromControls`: the selected track off, remembered; or the remembered one
+    /// back on. With nothing to restore, the subtitle list opens, as upstream's overlay does.
+    private func toggleSubtitles() {
+        wakeControls()
+        if let selected = engine.subtitleTracks.first(where: \.isSelected) {
+            subtitleBeforeToggleOff = selected.id
+            engine.selectSubtitleTrack(nil)
+            flash(L10n.text("player.subtitles_off", fallback: "Subtitles off"))
+            return
+        }
+        let previous = subtitleBeforeToggleOff
+        subtitleBeforeToggleOff = nil
+        if let previous, engine.subtitleTracks.contains(where: { $0.id == previous }) {
+            engine.selectSubtitleTrack(previous)
+            flash(L10n.text("player.subtitles_on", fallback: "Subtitles on"))
+        } else {
+            picker = .subtitles
+        }
+    }
+
+    /// The short read-out the aspect mode uses, for any one-line confirmation.
+    private func flash(_ text: String) {
+        aspectFlash = text
         aspectFlashTask?.cancel()
         aspectFlashTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))

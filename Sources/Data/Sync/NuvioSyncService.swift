@@ -193,10 +193,27 @@ final class NuvioSyncService {
         for (key, item) in remoteByKey where localByKey[key] == nil {
             library.adoptSavedItem(item.asSavedItem())
         }
+        // A row both sides hold is reconciled on its status alone (1.2.0-beta.7, 4e62bf5ac): the
+        // newer `status_updated_at` wins, which is also how the server merges a push.
+        var newerHere: [SavedLibraryItem] = []
+        for (key, local) in localByKey {
+            guard let remote = remoteByKey[key] else { continue }
+            switch LibraryStatusRules.merge(
+                local: local.status, localUpdatedAt: local.statusUpdatedAt ?? 0,
+                remote: remote.libraryStatus, remoteUpdatedAt: remote.status_updated_at ?? 0
+            ) {
+            case .adoptRemote:
+                if let status = remote.libraryStatus {
+                    library.adoptStatus(status, updatedAt: remote.status_updated_at ?? 0, rowKey: key)
+                }
+            case .pushLocal: newerHere.append(local)
+            case .keep: break
+            }
+        }
         // Anything this device has and the server does not, is pushed up.
         let missingRemotely = library.library.filter { remoteByKey[$0.preview.rowKey] == nil }
-        if !missingRemotely.isEmpty {
-            try await pushLibrary(items: missingRemotely, profileId: profileId)
+        if !(missingRemotely + newerHere).isEmpty {
+            try await pushLibrary(items: missingRemotely + newerHere, profileId: profileId)
         }
     }
 
@@ -222,28 +239,35 @@ final class NuvioSyncService {
     private func pushLibrary(items: [SavedLibraryItem], profileId: Int) async throws {
         // Batched the way the Android data source batches its mutations.
         for chunk in items.chunked(into: 100) {
-            let payload = chunk.map { item -> AnyJSONValue in
-                let preview = item.preview
-                return .object([
-                    "content_id": .string(preview.id),
-                    "content_type": .string(preview.apiType),
-                    "name": .string(preview.name),
-                    "poster": .optionalString(preview.poster),
-                    "poster_shape": .string(preview.posterShape.rawValue.uppercased()),
-                    "background": .optionalString(preview.background),
-                    "description": .optionalString(preview.description),
-                    "release_info": .optionalString(preview.releaseInfo),
-                    "imdb_rating": preview.imdbRating.map { .double(Double($0)) } ?? .null,
-                    "genres": .array(preview.genres.map { .string($0) }),
-                    "addon_base_url": .optionalString(preview.sourceAddonBaseUrl),
-                    "added_at": .int64(Int64(item.addedAt.timeIntervalSince1970 * 1000))
-                ])
-            }
+            let payload = chunk.map(Self.libraryMutation)
             var parameters = originParameters
             parameters["p_items"] = .array(payload)
             parameters["p_profile_id"] = .int(profileId)
             try await NuvioBackend.shared.rpcVoid("sync_push_library_items", parameters: parameters)
         }
+    }
+
+    /// One row of `sync_push_library_items`, as upstream's `LibraryMutationDto` serialises it.
+    /// Separate so its shape can be pinned against their field names in a test.
+    nonisolated static func libraryMutation(_ item: SavedLibraryItem) -> AnyJSONValue {
+        let preview = item.preview
+        return .object([
+            "content_id": .string(preview.id),
+            "content_type": .string(preview.apiType),
+            "name": .string(preview.name),
+            "poster": .optionalString(preview.poster),
+            "poster_shape": .string(preview.posterShape.rawValue.uppercased()),
+            "background": .optionalString(preview.background),
+            "description": .optionalString(preview.description),
+            "release_info": .optionalString(preview.releaseInfo),
+            "imdb_rating": preview.imdbRating.map { .double(Double($0)) } ?? .null,
+            "genres": .array(preview.genres.map { .string($0) }),
+            "addon_base_url": .optionalString(preview.sourceAddonBaseUrl),
+            "added_at": .int64(Int64(item.addedAt.timeIntervalSince1970 * 1000)),
+            // `LibraryMutationDto`: the status, and its stamp only beside one.
+            "status": .optionalString(item.status?.rawValue),
+            "status_updated_at": item.status == nil ? .null : .int64(item.statusUpdatedAt ?? 0)
+        ])
     }
 
     // MARK: Watch progress
@@ -545,7 +569,7 @@ final class NuvioSyncService {
 
 // MARK: - Remote row shapes
 
-private struct RemoteLibraryItem: Decodable {
+struct RemoteLibraryItem: Decodable {
     let content_id: String
     let content_type: String
     let name: String?
@@ -558,8 +582,11 @@ private struct RemoteLibraryItem: Decodable {
     let genres: [String]?
     let addon_base_url: String?
     let added_at: Int64?
+    let status: String?
+    let status_updated_at: Int64?
 
     var key: String { "\(content_type)|\(content_id)" }
+    var libraryStatus: LibraryStatus? { LibraryStatus.fromWire(status) }
 
     func asSavedItem() -> SavedLibraryItem {
         SavedLibraryItem(
@@ -577,7 +604,9 @@ private struct RemoteLibraryItem: Decodable {
                 genres: genres ?? [],
                 sourceAddonBaseUrl: addon_base_url
             ),
-            addedAt: added_at.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date()
+            addedAt: added_at.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date(),
+            status: libraryStatus,
+            statusUpdatedAt: libraryStatus == nil ? nil : status_updated_at
         )
     }
 }

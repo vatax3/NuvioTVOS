@@ -25,6 +25,10 @@ struct MetaDetailsView: View {
     /// only reachable from this screen and dies with it.
     @State private var episodeOptions: EpisodeOptionsRequest?
     @State private var showsShuffleOptions = false
+    /// Upstream's `onLibraryLongPress`: holding the library button chooses the status.
+    @State private var showsStatusPicker = false
+    @State private var libraryButtonFocused = false
+    @State private var swallowsLibraryPress = false
     /// Whether the season picker has already been moved to where the viewer left off. One shot:
     /// after that the selection belongs to whoever pressed a chip.
     @State private var didSeedSeason = false
@@ -78,6 +82,19 @@ struct MetaDetailsView: View {
                     contentId: request.id,
                     offering: shuffleOfferingLabel,
                     onDismiss: { showsShuffleOptions = false }
+                )
+            } else if showsStatusPicker, let meta = model.meta {
+                LibraryStatusPicker(
+                    preview: meta.preview(),
+                    onAdd: { status in
+                        library.setStatus(status, for: meta.preview())
+                        announceLibraryChange(meta.preview(), added: true)
+                    },
+                    onRemove: {
+                        showsStatusPicker = false
+                        toggleLibrary(meta)
+                    },
+                    onDismiss: { showsStatusPicker = false }
                 )
             }
         }
@@ -135,16 +152,16 @@ struct MetaDetailsView: View {
                         model: model,
                         meta: meta,
                         resumeEpisodeId: resumeEpisodeId(meta),
+                        entryEpisodeId: request.entryEpisodeVideoId,
                         onPlay: playEpisode,
                         onLongPress: { episodeOptions = .init(video: $0, meta: meta) }
                     )
                 }
 
-                // Every card in this rail hands off to the YouTube app, so with the app absent
-                // the whole rail is dead weight — and worse, a section the focus engine has to
-                // step over. Drop it rather than draw it.
-                if TrailerLauncher.isAvailable, !trailerItems(meta).isEmpty {
-                    TrailerSection(trailers: trailerItems(meta))
+                // YouTube cards hand off to the YouTube app, so without it they are left out
+                // (`trailerItems`); an addon's direct trailers play here and always show.
+                if !trailerItems(meta).isEmpty {
+                    TrailerSection(trailers: trailerItems(meta), meta: meta)
                 }
 
                 if !meta.castMembers.isEmpty {
@@ -314,8 +331,10 @@ struct MetaDetailsView: View {
         guard !didSeedSeason, let meta = model.meta, meta.type == .series, !model.seasons.isEmpty
         else { return }
         didSeedSeason = true
+        // The Continue Watching card's own episode first, when the page was opened from one.
+        let entry = request.entryEpisodeVideoId.flatMap { id in meta.videos.first { $0.id == id } }
         guard let season = MetaDetailsViewModel.openingSeason(
-            resuming: nextUp(meta), in: model.seasons
+            resuming: entry ?? nextUp(meta), in: model.seasons
         ) else { return }
         model.selectedSeason = season
     }
@@ -424,9 +443,16 @@ struct MetaDetailsView: View {
                 .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: isShuffling))
             }
 
-            Button(action: { toggleLibrary(meta) }) {
+            Button(action: {
+                if swallowsLibraryPress {
+                    swallowsLibraryPress = false
+                    return
+                }
+                toggleLibrary(meta)
+            }) {
                 HStack(spacing: NuvioTheme.spacing.sm) {
-                    Image(systemName: library.isInLibrary(meta.preview()) ? "checkmark" : "plus")
+                    // A bookmark, as upstream's hero shows since 86208c8e6 and the cards' badge.
+                    Image(systemName: library.isInLibrary(meta.preview()) ? "bookmark.fill" : "plus")
                     Text(library.isInLibrary(meta.preview()) ? L10n.text("detail.in_library", fallback: "In Library") : L10n.text("detail.add_to_library", fallback: "Add to Library"))
                 }
                 .nuvioText(NuvioTextStyles.button)
@@ -434,6 +460,10 @@ struct MetaDetailsView: View {
                 .frame(height: NuvioTheme.components.buttonHeight)
             }
             .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: library.isInLibrary(meta.preview())))
+            .onFocusChange { libraryButtonFocused = $0 }
+            .onSelectHold(isFocused: libraryButtonFocused, swallowsNextPress: $swallowsLibraryPress) {
+                showsStatusPicker = true
+            }
 
             if canToggleWatched(meta) {
                 let watched = library.isTitleWatched(meta.preview(), threshold: settings.watchedThreshold)
@@ -497,6 +527,17 @@ struct MetaDetailsView: View {
     private func trailerItems(_ meta: Meta) -> [TrailerItem] {
         var seen = Set<String>()
         var items: [TrailerItem] = []
+        // Direct trailers first: they play here, where a YouTube one leaves the app (upstream
+        // lists them first in its builds without YouTube playback, 3b8e9900e).
+        for trailer in meta.trailers {
+            guard let url = trailer.url?.nilIfBlank, seen.insert(url).inserted else { continue }
+            items.append(TrailerItem(
+                youTubeId: "", name: trailer.name?.nilIfBlank, kind: trailer.type?.nilIfBlank,
+                language: trailer.lang?.nilIfBlank, directURL: url, thumbnail: trailer.thumbnail
+            ))
+        }
+        // YouTube ones only when the YouTube app is there to open them.
+        guard TrailerLauncher.isAvailable else { return items }
         for trailer in meta.trailers {
             guard let id = (trailer.ytId?.nilIfBlank ?? trailer.source?.nilIfBlank),
                   seen.insert(id).inserted else { continue }
@@ -515,8 +556,11 @@ struct MetaDetailsView: View {
     /// success, which is the whole reason this path exists.
     private func toggleLibrary(_ meta: Meta) {
         let preview = meta.preview()
-        library.toggleLibrary(preview)
-        let added = library.isInLibrary(preview)
+        library.toggleLibrary(preview, threshold: settings.watchedThreshold)
+        announceLibraryChange(preview, added: library.isInLibrary(preview))
+    }
+
+    private func announceLibraryChange(_ preview: MetaPreview, added: Bool) {
         AddonEventDispatcher.shared.libraryMembership(
             type: preview.rawType, id: preview.id, added: added, addons: addons.enabledAddons
         )
@@ -685,6 +729,10 @@ struct EpisodesSection: View {
     }
     /// The episode to bring into view when the list appears, or nil to leave it at the start.
     let resumeEpisodeId: String?
+    /// The episode a Continue Watching card opened the page on. Unlike `resumeEpisodeId` it takes
+    /// focus, once: the viewer asked for that episode, so the row is where they want to be.
+    var entryEpisodeId: String? = nil
+    @State private var didFocusEntry = false
     /// When the row last crossed into another season, so a held key crosses only one.
     @State private var lastSeasonCrossing = Date.distantPast
     let onPlay: (Video) -> Void
@@ -780,7 +828,16 @@ struct EpisodesSection: View {
                 .onChange(of: resumeEpisodeId, initial: true) { _, id in
                     bringIntoView(id, using: scroller)
                 }
-                .onChange(of: model.episodes.map(\.id)) { _, _ in
+                .onChange(of: model.episodes.map(\.id), initial: true) { _, ids in
+                    if let entry = entryEpisodeId, !didFocusEntry, ids.contains(entry) {
+                        didFocusEntry = true
+                        bringIntoView(entry, using: scroller)
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(120))
+                            focusedKey = entry
+                        }
+                        return
+                    }
                     bringIntoView(resumeEpisodeId, using: scroller)
                 }
             }
@@ -818,8 +875,11 @@ struct TrailerItem: Identifiable, Hashable {
     let name: String?
     let kind: String?
     let language: String?
+    /// An addon's direct trailer, played in the app rather than handed to YouTube.
+    var directURL: String? = nil
+    var thumbnail: String? = nil
 
-    var id: String { youTubeId }
+    var id: String { directURL ?? youTubeId }
 
     var title: String { name ?? kind?.capitalized ?? L10n.text("detail.trailer") }
 
@@ -830,6 +890,7 @@ struct TrailerItem: Identifiable, Hashable {
     /// YouTube serves a still for any video id at a stable path, so a trailer row needs no
     /// extra metadata request to have artwork.
     var thumbnailURL: String {
+        if let thumbnail = thumbnail?.nilIfBlank { return thumbnail }
         let id = TrailerLauncher.videoId(from: youTubeId) ?? youTubeId
         return "https://img.youtube.com/vi/\(id)/hqdefault.jpg"
     }
@@ -846,6 +907,7 @@ struct TrailerSection: View {
     @FocusState private var focusedKey: String?
     @Environment(\.nuvioColors) private var colors
     let trailers: [TrailerItem]
+    let meta: Meta
 
     var body: some View {
         VStack(alignment: .leading, spacing: NuvioTheme.spacing.lg) {
@@ -857,7 +919,7 @@ struct TrailerSection: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: NuvioTheme.spacing.lg) {
                     ForEach(trailers) { trailer in
-                        TrailerCard(trailer: trailer, focusBinding: $focusedKey)
+                        TrailerCard(trailer: trailer, meta: meta, focusBinding: $focusedKey)
                     }
                 }
                 .padding(.horizontal, NuvioTheme.components.row.horizontalPadding)
@@ -872,12 +934,30 @@ struct TrailerSection: View {
 
 private struct TrailerCard: View {
     @Environment(\.nuvioColors) private var colors
+    @Environment(Router.self) private var router
     let trailer: TrailerItem
+    let meta: Meta
     var focusBinding: FocusState<String?>.Binding?
+
+    private func play() {
+        guard let url = trailer.directURL else {
+            TrailerLauncher.open(youTubeId: trailer.youTubeId)
+            return
+        }
+        // Empty ids and no IMDb id keep every tracker out of it; `isTrailer` keeps the rest.
+        var request = PlaybackRequest(
+            streamURL: url, title: meta.name, subtitleLine: trailer.title, streamName: trailer.title,
+            filename: nil, headers: [:], contentId: "", contentType: "trailer", videoId: "",
+            season: nil, episode: nil, poster: meta.poster, backdrop: meta.backdropUrl, logo: meta.logo,
+            startFromBeginning: true, preview: nil, nextUp: nil
+        )
+        request.isTrailer = true
+        router.play(request)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NuvioTheme.spacing.sm) {
-            Button(action: { TrailerLauncher.open(youTubeId: trailer.youTubeId) }) {
+            Button(action: play) {
                 ZStack {
                     RemoteImage(url: trailer.thumbnailURL, contentMode: .fill) {
                         colors.backgroundCard

@@ -14,8 +14,20 @@ struct WatchProgress: Codable, Hashable, Identifiable {
     var positionSeconds: Double
     var durationSeconds: Double
     var updatedAt: Date
+    /// A tracker's resume point, which says how far into the title the viewer got and nothing
+    /// about this file: the player starts it at 0 and seeks to `fraction` of the stream's own
+    /// duration once that is known (upstream's `isPercentOnlyResume`, 1.2.0-beta.6). Nil on every
+    /// row this device or account sync wrote, which carry real positions.
+    var percentOnly: Bool? = nil
+
+    /// The nominal duration of a row that came with a percentage and no runtime, so `fraction`
+    /// is exact.
+    static let percentScale: Double = 100
 
     var id: String { videoId }
+
+    /// A percent-only row with no runtime at all, whose duration says nothing about time left.
+    var hasNominalDuration: Bool { percentOnly == true && durationSeconds == Self.percentScale }
 
     var fraction: Double {
         guard durationSeconds > 0 else { return 0 }
@@ -42,6 +54,13 @@ struct WatchProgress: Codable, Hashable, Identifiable {
     /// rail that `Scripts/check-localisation-keys.sh` could not see, because an interpolation is
     /// not a key.
     var remainingLabel: String {
+        // Upstream's `cw_percent_watched` for a row with no duration (`formatContinueWatchingProgressLabel`):
+        // the nominal one made every such row read "Almost done", whatever its percentage.
+        if hasNominalDuration {
+            return L10n.format(
+                "card.percent_watched", fallback: "%@%% watched", "\(min(100, max(1, Int((fraction * 100).rounded()))))"
+            )
+        }
         let remaining = Int(remainingSeconds / 60)
         guard remaining > 0 else { return L10n.text("card.almost_done", fallback: "Almost done") }
         return L10n.format("card.remaining_minutes", fallback: "%@ min left", "\(remaining)")
@@ -52,6 +71,12 @@ struct WatchProgress: Codable, Hashable, Identifiable {
 struct SavedLibraryItem: Codable, Hashable, Identifiable {
     var preview: MetaPreview
     var addedAt: Date
+    /// Where the title stands (`LibraryStatus`), nil for an item saved before statuses existed —
+    /// read as Plan to Watch, as upstream's `effectiveStatus` reads it.
+    var status: LibraryStatus? = nil
+    /// When `status` was last set, in milliseconds since 1970: the unit `status_updated_at`
+    /// travels in, and the one the newer-status-wins comparison is made in on both sides.
+    var statusUpdatedAt: Int64? = nil
     var id: String { preview.rowKey }
 }
 
@@ -147,6 +172,9 @@ final class LibraryStore {
     /// Continue Watching, and marking something unwatched. Both wrote only locally, so the next
     /// sync pulled the row back and silently undid them.
     private(set) var pendingProgressDeletions: [String] = []
+    /// Bumped on every write of progress or the library: what the status automation waits on
+    /// (`applyAutomaticStatuses`), as upstream's collects both flows.
+    private(set) var activityRevision = 0
 
     private let progressFile = JSONFileStore<[String: WatchProgress]>(filename: "watch-progress.json")
     private let libraryFile = JSONFileStore<[SavedLibraryItem]>(filename: "library.json")
@@ -397,9 +425,9 @@ final class LibraryStore {
             threshold: threshold, cutoff: cutoff, excluding: seenContent, options: nextUp
         )
         // Upstream's `applyLibraryPremieres`: a library series' premiere joins only when the
-        // series is not already on the rail.
-        let shown = Set(entries.map(\.progress.contentId))
-        entries += premieres.filter { nextUp.isEnabled && !shown.contains($0.progress.contentId) }
+        // series is not already on the rail — by id, by the series id its episode ids carry, or
+        // by name across id namespaces (32ddc0a45).
+        entries += premieres.filter { nextUp.isEnabled && !PremiereMatching.isShown($0, among: entries) }
         // `seenContent` only dedupes ids that are literally equal. Two addons keying the same
         // show differently get past it, and the rail shows one series twice, each row offering a
         // different next episode. See `SeriesIdentity`.
@@ -632,17 +660,103 @@ final class LibraryStore {
         library.contains { $0.id == preview.rowKey }
     }
 
-    func toggleLibrary(_ preview: MetaPreview) {
+    /// - Parameter threshold: the watched threshold, which decides the status a quick add files
+    ///   the title under (upstream's `initialStatus`, ede40f195).
+    func toggleLibrary(_ preview: MetaPreview, threshold: Double = WatchedThreshold.standard) {
         if let index = library.firstIndex(where: { $0.id == preview.rowKey }) {
             library.remove(at: index)
             recordDeletion(preview.rowKey)
         } else {
-            library.insert(SavedLibraryItem(preview: preview, addedAt: Date()), at: 0)
+            let status = LibraryStatusRules.initialStatus(
+                rawType: preview.rawType, activity: statusActivity(for: preview, threshold: threshold)
+            )
+            library.insert(SavedLibraryItem(
+                preview: preview, addedAt: Date(), status: status, statusUpdatedAt: Self.nowMillis
+            ), at: 0)
             cancelDeletion(preview.rowKey)
             cache(preview)
         }
         persistLibrary()
     }
+
+    // MARK: Library statuses
+
+    func libraryItem(for preview: MetaPreview) -> SavedLibraryItem? {
+        library.first { $0.id == preview.rowKey }
+    }
+
+    /// Upstream's `applyLocalStatus`: nil takes the title out of the library, a status puts it in
+    /// under that status or moves it there. The stamp is never older than the one it replaces, so
+    /// a choice made now always wins the comparison against the status it changed.
+    func setStatus(_ status: LibraryStatus?, for preview: MetaPreview) {
+        guard let status else {
+            if isInLibrary(preview) { removeFromLibrary(preview) }
+            return
+        }
+        if let index = library.firstIndex(where: { $0.id == preview.rowKey }) {
+            guard library[index].status != status else { return }
+            library[index].status = status
+            library[index].statusUpdatedAt = max(Self.nowMillis, (library[index].statusUpdatedAt ?? 0) + 1)
+        } else {
+            library.insert(SavedLibraryItem(
+                preview: preview, addedAt: Date(), status: status, statusUpdatedAt: Self.nowMillis
+            ), at: 0)
+            cancelDeletion(preview.rowKey)
+            cache(preview)
+        }
+        persistLibrary()
+    }
+
+    /// `LibraryStatusAutomation`: moves saved titles to the status their watch activity implies.
+    /// Run after watch activity changes; a pass that finds nothing to move writes nothing.
+    @discardableResult
+    func applyAutomaticStatuses(threshold: Double) -> [LibraryStatusRules.Change] {
+        let changes = library.compactMap { item in
+            LibraryStatusRules.change(
+                rowKey: item.id,
+                rawType: item.preview.rawType,
+                current: item.status,
+                currentUpdatedAt: item.statusUpdatedAt ?? 0,
+                activity: statusActivity(for: item.preview, threshold: threshold)
+            )
+        }
+        guard !changes.isEmpty else { return [] }
+        for change in changes {
+            guard let index = library.firstIndex(where: { $0.id == change.rowKey }) else { continue }
+            library[index].status = change.status
+            library[index].statusUpdatedAt = change.statusUpdatedAt
+        }
+        persistLibrary()
+        return changes
+    }
+
+    /// A pulled status that is newer than this device's (`withNewerStatusFrom`).
+    func adoptStatus(_ status: LibraryStatus, updatedAt: Int64, rowKey: String) {
+        guard let index = library.firstIndex(where: { $0.id == rowKey }) else { return }
+        library[index].status = status
+        library[index].statusUpdatedAt = updatedAt
+        persistLibrary()
+    }
+
+    /// One title's activity in the terms the status rule reads. Progress and watched marks are one
+    /// table here, so a finished row is a watched mark and an unfinished one a playback.
+    func statusActivity(for preview: MetaPreview, threshold: Double) -> LibraryStatusRules.Activity {
+        var activity = LibraryStatusRules.Activity()
+        for row in progress.values where row.contentId == preview.id {
+            let at = Int64(row.updatedAt.timeIntervalSince1970 * 1000)
+            if row.isFinished(threshold: threshold) {
+                activity.lastCompletedAt = max(activity.lastCompletedAt, at)
+            } else if row.positionSeconds > 0 {
+                activity.lastPlayedAt = max(activity.lastPlayedAt, at)
+            }
+        }
+        if !preview.isWatchedAsOneItem {
+            activity.isSeriesFullyWatched = isTitleWatched(preview, threshold: threshold)
+        }
+        return activity
+    }
+
+    private static var nowMillis: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
     func removeFromLibrary(_ preview: MetaPreview) {
         library.removeAll { $0.id == preview.rowKey }
@@ -790,6 +904,7 @@ final class LibraryStore {
         pendingProgressWrite?.cancel()
         pendingProgressWrite = nil
         progressFile.save(progress)
+        activityRevision &+= 1
         // Only what a viewer would notice losing. `fraction > 0.01` is the same floor the
         // Continue Watching rail applies, so this is exactly the rail plus nothing.
         resumeIdentityFile.save(
@@ -800,6 +915,7 @@ final class LibraryStore {
 
     private func persistLibrary() {
         libraryFile.save(library)
+        activityRevision &+= 1
         libraryIdentityFile.save(DurableLibraryBudget.fitting(library.map(LibraryEntryRef.init)))
         refreshTopShelf()
     }
@@ -905,5 +1021,44 @@ final class LibraryStore {
 
     private func refreshTopShelf() {
         TopShelfSnapshotPublisher.publish(progress: progress, previews: previewCache, threshold: topShelfThreshold)
+    }
+}
+
+/// Upstream's premiere matching (`applyLibraryPremieres`, 1.2.0-beta.6 32ddc0a45): whether a
+/// series' premiere is already on the rail under another card.
+enum PremiereMatching {
+    static func isShown(_ premiere: ContinueWatchingEntry, among shown: [ContinueWatchingEntry]) -> Bool {
+        let id = premiere.progress.contentId
+        let shownIds = Set(shown.flatMap(matchIds))
+        if shownIds.contains(id) { return true }
+        let name = normalizedName(premiere.preview.name)
+        guard !name.isEmpty else { return false }
+        let namespace = idNamespace(id)
+        return shown.contains { item in
+            guard normalizedName(item.preview.name) == name else { return false }
+            // A title shared by two shows is only the same show when nothing says otherwise: no
+            // id of the same namespace that differs.
+            guard let namespace else { return true }
+            return !matchIds(item).contains { $0 != id && idNamespace($0) == namespace }
+        }
+    }
+
+    private static func matchIds(_ entry: ContinueWatchingEntry) -> [String] {
+        [entry.progress.contentId, CalendarPremieres.videoSeriesId(entry.progress.videoId)].compactMap { $0 }
+    }
+
+    static func idNamespace(_ id: String) -> String? {
+        if id.hasPrefix("tt") { return "imdb" }
+        guard let colon = id.firstIndex(of: ":") else { return nil }
+        return id[..<colon].lowercased()
+    }
+
+    /// `normalizePremiereName`: NFC, lower case, letters and digits as words.
+    static func normalizedName(_ name: String?) -> String {
+        let lowered = (name ?? "").precomposedStringWithCanonicalMapping.lowercased()
+        return lowered
+            .components(separatedBy: CharacterSet.letters.union(.decimalDigits).inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 }
