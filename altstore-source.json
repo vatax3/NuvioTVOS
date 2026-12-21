@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.83",
+          "buildVersion": "85",
+          "date": "2026-12-21",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **Media server account sync**: Connected Jellyfin, Emby, and Plex servers now sync automatically across devices signed into the same Nuvio account (`sync_pull_media_servers` / `sync_push_media_servers`), per profile, preserving library selections and local edits.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.83/Nuvio-1.0.83-tvOS-unsigned.ipa",
+          "size": 42392963,
+          "minOSVersion": "18.0",
+          "sha256": "ab4e25c0b43b8856f9ab483f20146bef41cd9889042a3abc8921615c3043de69"
+        },
+        {
           "version": "1.0.82",
           "buildVersion": "84",
           "date": "2026-12-21",
@@ -746,11 +756,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.82",
+      "version": "1.0.83",
       "versionDate": "2026-12-21",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **Media servers (Jellyfin, Emby, and Plex)**: Connect personal Jellyfin, Emby, and Plex servers under Settings → Media servers. Jellyfin and Emby sign in with server URL, username, and password; Plex signs in via a 4-character `plex.tv/link` code with automatic local, remote, and relay server discovery.\n- **Libraries, search, and matched streams**: Selected media server libraries appear as shelves on Home and in Search. Opening any server title plays directly from the server with its subtitles and reports playback progress back to the server; opening a Stremio title also surfaces matching local streams from connected servers alongside addon results.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.82/Nuvio-1.0.82-tvOS-unsigned.ipa",
-      "size": 42376393,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **Media server account sync**: Connected Jellyfin, Emby, and Plex servers now sync automatically across devices signed into the same Nuvio account (`sync_pull_media_servers` / `sync_push_media_servers`), per profile, preserving library selections and local edits.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.83/Nuvio-1.0.83-tvOS-unsigned.ipa",
+      "size": 42392963,
       "minOSVersion": "18.0"
     }
   ],
