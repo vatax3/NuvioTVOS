@@ -8,6 +8,7 @@ struct MediaServersSettingsContent: View {
 
     @State private var addFlavor: MediaBrowserProvider.Flavor?
     @State private var showsPlexSignIn = false
+    @State private var showsSiloSignIn = false
     @State private var selectedServerId: String?
 
     var body: some View {
@@ -40,6 +41,13 @@ struct MediaServersSettingsContent: View {
                 ) {
                     showsPlexSignIn = true
                 }
+                MediaServerActionRow(
+                    title: L10n.text("settings.media_servers.add_silo", fallback: "Add Silo server"),
+                    subtitle: L10n.text("settings.media_servers.add_silo_sub", fallback: "Sign in with a device code or password"),
+                    systemImage: "externaldrive.connected.to.line.below"
+                ) {
+                    showsSiloSignIn = true
+                }
             }
 
             if !store.connections.isEmpty {
@@ -66,6 +74,11 @@ struct MediaServersSettingsContent: View {
         .sheet(isPresented: $showsPlexSignIn) {
             PlexSignInSheet {
                 showsPlexSignIn = false
+            }
+        }
+        .sheet(isPresented: $showsSiloSignIn) {
+            SiloSignInSheet {
+                showsSiloSignIn = false
             }
         }
         .sheet(isPresented: Binding(
@@ -447,6 +460,306 @@ private struct MediaServerDetailSheet: View {
             }
             isRefreshing = false
         }
+    }
+}
+
+// MARK: - Silo Sign-In Sheet (`SiloSignInDialog.kt` & `SiloSignInFlow.kt`)
+
+private struct SiloSignInSheet: View {
+    @Environment(\.nuvioColors) private var colors
+    @Environment(MediaServerStore.self) private var store
+
+    let onDismiss: () -> Void
+
+    @State private var address = ""
+    @State private var server: SiloServer?
+    @State private var usePasswordMode = false
+    @State private var code: SiloCode?
+    @State private var username = ""
+    @State private var password = ""
+    @State private var tokens: SiloTokens?
+    @State private var profiles: [SiloProfile] = []
+    @State private var pinProfile: SiloProfile?
+    @State private var pin = ""
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+
+    private let silo = SiloProvider()
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NuvioTheme.spacing.lg) {
+                Text(server?.name ?? L10n.text("settings.media_servers.silo_title", fallback: "Connect to Silo"))
+                    .nuvioText(NuvioTypography.headlineLarge)
+                    .foregroundStyle(colors.textPrimary)
+
+                if let pinProfile, let server, let tokens {
+                    Text(pinProfile.name)
+                        .nuvioText(NuvioTextStyles.cardTitle)
+                        .foregroundStyle(colors.textSecondary)
+
+                    SecureField(
+                        L10n.text("settings.media_servers.silo_pin_placeholder", fallback: "Profile PIN"),
+                        text: $pin
+                    )
+
+                    Button(action: { submitPin(server: server, tokens: tokens, profile: pinProfile) }) {
+                        Text(L10n.text("settings.media_servers.connect", fallback: "Connect"))
+                            .nuvioText(NuvioTextStyles.button)
+                            .padding(.horizontal, NuvioTheme.spacing.xl)
+                            .frame(height: NuvioTheme.components.buttonHeight)
+                    }
+                    .buttonStyle(NuvioPillButtonStyle(emphasis: .primary))
+                    .disabled(isLoading || pin.isEmpty)
+                } else if !profiles.isEmpty, let server, let tokens {
+                    Text(L10n.text("settings.media_servers.silo_choose_profile", fallback: "Choose a Silo profile"))
+                        .nuvioText(NuvioTextStyles.bodyCompact)
+                        .foregroundStyle(colors.textSecondary)
+
+                    ForEach(profiles) { profile in
+                        MediaServerActionRow(
+                            title: profile.name,
+                            subtitle: profile.hasPin ? "PIN" : nil,
+                            systemImage: profile.hasPin ? "lock.fill" : "person.crop.circle"
+                        ) {
+                            chooseProfile(profile, server: server, tokens: tokens)
+                        }
+                    }
+                } else if let server {
+                    if usePasswordMode || !server.codeSignIn {
+                        TextField(
+                            L10n.text("settings.media_servers.username_placeholder", fallback: "Username"),
+                            text: $username
+                        )
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+
+                        SecureField(
+                            L10n.text("settings.media_servers.password_placeholder", fallback: "Password"),
+                            text: $password
+                        )
+
+                        HStack(spacing: NuvioTheme.spacing.md) {
+                            Button(action: { submitPassword(server: server) }) {
+                                Text(L10n.text("settings.media_servers.connect", fallback: "Connect"))
+                                    .nuvioText(NuvioTextStyles.button)
+                                    .padding(.horizontal, NuvioTheme.spacing.xl)
+                                    .frame(height: NuvioTheme.components.buttonHeight)
+                            }
+                            .buttonStyle(NuvioPillButtonStyle(emphasis: .primary))
+                            .disabled(isLoading || username.isEmpty)
+
+                            if server.codeSignIn {
+                                Button(action: {
+                                    usePasswordMode = false
+                                    Task { await runDeviceCode(server: server) }
+                                }) {
+                                    Text(L10n.text("settings.media_servers.silo_use_code", fallback: "Sign in with device code"))
+                                        .nuvioText(NuvioTextStyles.button)
+                                        .padding(.horizontal, NuvioTheme.spacing.xl)
+                                        .frame(height: NuvioTheme.components.buttonHeight)
+                                }
+                                .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary))
+                            }
+                        }
+                    } else if let code {
+                        Text(L10n.format("settings.media_servers.plex_visit", fallback: "Visit %@ and enter this code:", code.link))
+                            .nuvioText(NuvioTextStyles.bodyCompact)
+                            .foregroundStyle(colors.textSecondary)
+
+                        Text(code.shownCode)
+                            .font(.system(size: dp(52), weight: .bold, design: .monospaced))
+                            .foregroundStyle(colors.secondary)
+
+                        HStack(spacing: NuvioTheme.spacing.sm) {
+                            ProgressView()
+                            Text(L10n.text("settings.media_servers.silo_waiting", fallback: "Waiting for approval…"))
+                                .nuvioText(NuvioTextStyles.metadata)
+                                .foregroundStyle(colors.textSecondary)
+                        }
+
+                        if server.passwordSignIn {
+                            Button(action: {
+                                usePasswordMode = true
+                                Task { await silo.cancelCode(server: server, code: code) }
+                            }) {
+                                Text(L10n.text("settings.media_servers.silo_use_password", fallback: "Sign in with password instead"))
+                                    .nuvioText(NuvioTextStyles.button)
+                                    .padding(.horizontal, NuvioTheme.spacing.xl)
+                                    .frame(height: NuvioTheme.components.buttonHeight)
+                            }
+                            .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary))
+                        }
+                    } else {
+                        ProgressView()
+                    }
+                } else {
+                    TextField(
+                        L10n.text("settings.media_servers.silo_address_placeholder", fallback: "https://silo.example.com"),
+                        text: $address
+                    )
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                    Button(action: lookupServer) {
+                        HStack(spacing: NuvioTheme.spacing.sm) {
+                            if isLoading { ProgressView() }
+                            Text(L10n.text("settings.media_servers.silo_continue", fallback: "Continue"))
+                        }
+                        .nuvioText(NuvioTextStyles.button)
+                        .padding(.horizontal, NuvioTheme.spacing.xl)
+                        .frame(height: NuvioTheme.components.buttonHeight)
+                    }
+                    .buttonStyle(NuvioPillButtonStyle(emphasis: .primary))
+                    .disabled(isLoading || address.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .nuvioText(NuvioTextStyles.bodyCompact)
+                        .foregroundStyle(colors.error)
+                }
+
+                Button(action: {
+                    if let server, let code { Task { await silo.cancelCode(server: server, code: code) } }
+                    onDismiss()
+                }) {
+                    Text(L10n.text("common.cancel", fallback: "Cancel"))
+                        .nuvioText(NuvioTextStyles.button)
+                        .padding(.horizontal, NuvioTheme.spacing.xl)
+                        .frame(height: NuvioTheme.components.buttonHeight)
+                }
+                .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary))
+            }
+            .padding(NuvioTheme.spacing.xxl)
+        }
+        .background(colors.background.ignoresSafeArea())
+    }
+
+    private func lookupServer() {
+        isLoading = true
+        errorMessage = nil
+        Task {
+            do {
+                let found = try await silo.findServer(typed: address)
+                server = found
+                isLoading = false
+                if found.codeSignIn {
+                    await runDeviceCode(server: found)
+                } else {
+                    usePasswordMode = true
+                }
+            } catch {
+                isLoading = false
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func runDeviceCode(server: SiloServer) async {
+        errorMessage = nil
+        do {
+            let started = try await silo.startCode(server: server)
+            code = started
+            while !Task.isCancelled && !usePasswordMode {
+                try? await Task.sleep(for: .seconds(started.pollEverySeconds))
+                guard !Task.isCancelled && !usePasswordMode else { return }
+                switch try await silo.pollCode(server: server, code: started) {
+                case .waiting:
+                    continue
+                case .ended(let reason):
+                    errorMessage = reason.capitalized
+                    return
+                case .approved(let approvedTokens):
+                    await loadProfiles(server: server, tokens: approvedTokens)
+                    return
+                }
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func submitPassword(server: SiloServer) {
+        isLoading = true
+        errorMessage = nil
+        Task {
+            do {
+                let tok = try await silo.passwordSignIn(server: server, username: username, password: password)
+                await loadProfiles(server: server, tokens: tok)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isLoading = false
+        }
+    }
+
+    private func loadProfiles(server: SiloServer, tokens: SiloTokens) async {
+        self.tokens = tokens
+        do {
+            let list = try await silo.profiles(server: server, tokens: tokens)
+            if list.count == 1, let only = list.first, !only.hasPin {
+                try await finish(server: server, tokens: tokens, profile: only, profileToken: nil, total: 1)
+            } else {
+                profiles = list
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func chooseProfile(_ profile: SiloProfile, server: SiloServer, tokens: SiloTokens) {
+        if profile.hasPin {
+            pinProfile = profile
+            pin = ""
+            return
+        }
+        isLoading = true
+        errorMessage = nil
+        Task {
+            do {
+                try await finish(server: server, tokens: tokens, profile: profile, profileToken: nil, total: profiles.count)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isLoading = false
+        }
+    }
+
+    private func submitPin(server: SiloServer, tokens: SiloTokens, profile: SiloProfile) {
+        isLoading = true
+        errorMessage = nil
+        Task {
+            do {
+                guard let profileToken = try await silo.verifyPin(server: server, tokens: tokens, profile: profile, pin: pin) else {
+                    errorMessage = "Invalid PIN"
+                    isLoading = false
+                    return
+                }
+                try await finish(server: server, tokens: tokens, profile: profile, profileToken: profileToken, total: profiles.count)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isLoading = false
+        }
+    }
+
+    private func finish(
+        server: SiloServer,
+        tokens: SiloTokens,
+        profile: SiloProfile,
+        profileToken: String?,
+        total: Int
+    ) async throws {
+        let signIn = try silo.buildSignIn(
+            server: server,
+            tokens: tokens,
+            profile: profile,
+            profileToken: profileToken,
+            profileCount: total
+        )
+        _ = try await store.addSiloServer(signIn: signIn)
+        onDismiss()
     }
 }
 

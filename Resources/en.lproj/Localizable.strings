@@ -1642,3 +1642,13 @@
 "settings.media_servers.remove" = "Remove server";
 "common.cancel" = "Cancel";
 "common.done" = "Done";
+"settings.media_servers.add_silo" = "Add Silo server";
+"settings.media_servers.add_silo_sub" = "Sign in with a device code or password";
+"settings.media_servers.silo_title" = "Connect to Silo";
+"settings.media_servers.silo_address_placeholder" = "https://silo.example.com";
+"settings.media_servers.silo_continue" = "Continue";
+"settings.media_servers.silo_use_password" = "Sign in with password instead";
+"settings.media_servers.silo_use_code" = "Sign in with device code";
+"settings.media_servers.silo_choose_profile" = "Choose a Silo profile";
+"settings.media_servers.silo_pin_placeholder" = "Profile PIN";
+"settings.media_servers.silo_waiting" = "Waiting for approval…";

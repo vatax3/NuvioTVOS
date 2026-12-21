@@ -1642,3 +1642,13 @@
 "settings.media_servers.remove" = "Supprimer le serveur";
 "common.cancel" = "Annuler";
 "common.done" = "Terminé";
+"settings.media_servers.add_silo" = "Ajouter un serveur Silo";
+"settings.media_servers.add_silo_sub" = "Connexion par code d'appareil ou mot de passe";
+"settings.media_servers.silo_title" = "Connexion à Silo";
+"settings.media_servers.silo_address_placeholder" = "https://silo.exemple.com";
+"settings.media_servers.silo_continue" = "Continuer";
+"settings.media_servers.silo_use_password" = "Se connecter par mot de passe";
+"settings.media_servers.silo_use_code" = "Se connecter par code";
+"settings.media_servers.silo_choose_profile" = "Choisir un profil Silo";
+"settings.media_servers.silo_pin_placeholder" = "Code PIN du profil";
+"settings.media_servers.silo_waiting" = "En attente de validation…";

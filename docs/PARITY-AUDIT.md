@@ -2063,3 +2063,20 @@ Unverified on hardware: live media-server pull/push against a signed-in Nuvio ac
 
 Still open: Silo media server provider, the accessibility audit, night mode, ambient mode, and the
 428/403 User-Agent fallback for an addon-supplied browser agent.
+
+## Backlog: Silo media server (1.0.84)
+
+Ported from upstream `1.2.0-beta.9` (`SiloClient.kt`, `SiloModels.kt`, `SiloProvider.kt`,
+`SiloPlayback.kt`, `SiloSignInDialog.kt`, `SiloSignInFlow.kt`). The marker in
+[UPSTREAM-PARITY.md](UPSTREAM-PARITY.md) stays at `1.2.0-beta.9`.
+
+| Upstream | Ours |
+|---|---|
+| **Silo `/api/v2` provider** (`SiloClient.kt`, `SiloProvider.kt`, `SiloPlayback.kt`) | **Ported.** `SiloProvider.swift` registered in `MediaServerStore`: server discovery, device-code (`8-digit`) and password sign-in, Silo profiles & PIN verification, libraries, catalog pages, search, series seasons/episodes & cast, `/api/v2/watch` candidates, `/api/v2/playback/start` (protocol v3 + legacy quality fallback) with sidecar subtitles, progress & stop reporting, and `/api/v2/watched` writes. |
+| **Silo credential sync wire shape** (`SiloCredential`) | **Ported.** `SiloCredential` (`SiloProvider.swift:56`) encodes the exact snake_case fields (`profile_id`, `profile_token`, `sign_in_id`, `expires_at_ms`, `issued_at_ms`, `synced_at_ms`), pinned by `MediaServerTests.swift`. |
+| **Silo sign-in sheet** (`SiloSignInDialog.kt`) | **Ported.** `SiloSignInSheet` in `MediaServersSettingsContent.swift:415` under Settings → Media servers. |
+
+Unverified on hardware: live sign-in, playback, and progress reporting against a Silo v2 server on a physical Apple TV.
+
+Still open: the accessibility audit, night mode, ambient mode, and the 428/403 User-Agent fallback
+for an addon-supplied browser agent.

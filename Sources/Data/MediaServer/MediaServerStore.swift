@@ -39,7 +39,8 @@ final class MediaServerStore {
         providers: [any MediaServerProvider] = [
             MediaBrowserProvider(flavor: .jellyfin),
             MediaBrowserProvider(flavor: .emby),
-            PlexProvider()
+            PlexProvider(),
+            SiloProvider()
         ]
     ) {
         self.storage = storage
@@ -103,6 +104,10 @@ final class MediaServerStore {
             token: server.accessToken
         )
         return try await saveConnection(providerId: "plex", signIn: signIn)
+    }
+
+    func addSiloServer(signIn: ServerSignIn) async throws -> ServerConnection {
+        try await saveConnection(providerId: "silo", signIn: signIn)
     }
 
     private func saveConnection(providerId: String, signIn: ServerSignIn) async throws -> ServerConnection {

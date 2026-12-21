@@ -128,4 +128,29 @@ final class MediaServerTests: XCTestCase {
         )
         XCTAssertEqual(merged.map(\.id), ["id-2"])
     }
+
+    func testSiloCredentialWireShapeAndCodeFormatting() throws {
+        let cred = SiloCredential(
+            access: "acc", refresh: "ref", issuedAtMs: 1000, accessExpiresAtMs: 5000,
+            profileId: "prof-1", profileToken: "ptok", signInId: "sid-1", syncedAtMs: 1000
+        )
+        let data = try JSONEncoder().encode(cred)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["profile_id"] as? String, "prof-1")
+        XCTAssertEqual(json["profile_token"] as? String, "ptok")
+        XCTAssertEqual(json["sign_in_id"] as? String, "sid-1")
+        XCTAssertEqual(json["expires_at_ms"] as? Int64, 5000)
+
+        let code = SiloCode(
+            deviceCode: "dev", userCode: "12345678", link: "https://silo.local/link",
+            linkWithCode: "https://silo.local/link?code=12345678",
+            expiresAt: Date().addingTimeInterval(300), pollEverySeconds: 3
+        )
+        XCTAssertEqual(code.shownCode, "1234 5678")
+
+        let silo = SiloProvider(appVersion: "1.0.84")
+        let startBody = silo.buildStartBody(installationId: "inst-1", fileId: "f-1", profileId: "prof-1", legacyQuality: false)
+        XCTAssertEqual(startBody["protocol_version"] as? Int, 3)
+        XCTAssertEqual(startBody["quality_preference"] as? String, "auto")
+    }
 }
