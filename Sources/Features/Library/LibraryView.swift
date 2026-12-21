@@ -289,11 +289,8 @@ struct CatalogSeeAllView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            var extras: [(String, String)] = []
-            if let genre = request.genre { extras.append(("genre", genre)) }
-            if let search = request.search { extras.append(("search", search)) }
             items = try await StremioClient.shared.fetchCatalog(
-                addon: addon, type: request.type, catalogId: request.catalogId, extraArgs: extras
+                addon: addon, type: request.type, catalogId: request.catalogId, extraArgs: request.extraArgs
             )
             nextSkip = items.count
         } catch {
@@ -306,12 +303,9 @@ struct CatalogSeeAllView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            var extras: [(String, String)] = []
-            if let genre = request.genre { extras.append(("genre", genre)) }
-            if let search = request.search { extras.append(("search", search)) }
             let page = try await StremioClient.shared.fetchCatalog(
                 addon: addon, type: request.type, catalogId: request.catalogId,
-                skip: nextSkip, extraArgs: extras
+                skip: nextSkip, extraArgs: request.extraArgs
             )
             nextSkip += page.count
             let existing = Set(items.map(\.rowKey))

@@ -100,6 +100,64 @@ struct CatalogDescriptor: Codable, Hashable, Identifiable, Sendable {
     var requiresGenre: Bool {
         extraRequired.contains("genre") || extra.contains { $0.name == "genre" && $0.isRequired }
     }
+
+    // MARK: Home eligibility (upstream 1.2.0-beta.9, 432f9ff0, 4376416f, fe69ed16)
+
+    /// Upstream's `isSearchOnlyCatalog`: a required `search` extra, so only search can ask it.
+    var isSearchOnly: Bool {
+        extra.contains { Self.normalized($0.name) == "search" && $0.isRequired }
+            || extraRequired.contains { Self.normalized($0) == "search" }
+    }
+
+    /// Upstream's `requiredExtraDefaults`: the manifest `default` of each required extra, so Home
+    /// can request a catalog that needs, say, a genre without asking the viewer. An extra counts
+    /// as required when marked `isRequired` or listed in `extraRequired`, and the default may sit
+    /// on either entry; `search` and `skip` are never filled in. In upstream's order: entries
+    /// marked required first, one value per name.
+    var requiredExtraDefaults: [(String, String)] {
+        let required = Set((extra.filter(\.isRequired).map(\.name) + extraRequired)
+            .map(Self.normalized)
+            .filter { !$0.isEmpty && $0 != "search" && $0 != "skip" })
+        guard !required.isEmpty else { return [] }
+        let candidates = extra.enumerated()
+            .filter { required.contains(Self.normalized($0.element.name)) && $0.element.defaultValue?.nilIfBlank != nil }
+            .sorted { ($0.element.isRequired ? 0 : 1, $0.offset) < ($1.element.isRequired ? 0 : 1, $1.offset) }
+        var seen = Set<String>()
+        return candidates.compactMap { _, extra in
+            guard seen.insert(Self.normalized(extra.name)).inserted, let value = extra.defaultValue else { return nil }
+            return (extra.name.trimmingCharacters(in: .whitespacesAndNewlines), value)
+        }
+    }
+
+    /// Upstream's `hasRequiredExtraWithoutDefault`: only a default `requiredExtraDefaults` sends
+    /// counts, so a required `search` or `skip` is never satisfied by one.
+    var hasRequiredExtraWithoutDefault: Bool {
+        let defaulted = Set(requiredExtraDefaults.map { Self.normalized($0.0) })
+        return (extra.filter(\.isRequired).map(\.name) + extraRequired).contains { name in
+            let normalized = Self.normalized(name)
+            return !normalized.isEmpty && !defaulted.contains(normalized)
+        }
+    }
+
+    /// Upstream's `isHomeRequestEligible`: Home can request it without a value from the viewer.
+    var isHomeRequestEligible: Bool {
+        if isSearchOnly { return false }
+        if hasExplicitShowInHome && showInHome { return true }
+        return !hasRequiredExtraWithoutDefault
+    }
+
+    /// Upstream's `shouldShowOnHome`. Never a search-only catalog; otherwise the manifest's own
+    /// `showInHome` when it states one, else only a catalog Home can actually request — which
+    /// is what Stremio does with a catalog that needs a genre and offers no default.
+    var shouldShowOnHome: Bool {
+        if isSearchOnly { return false }
+        if hasExplicitShowInHome { return showInHome }
+        return isHomeRequestEligible
+    }
+
+    private static func normalized(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
 }
 
 struct AddonResource: Codable, Hashable, Sendable {

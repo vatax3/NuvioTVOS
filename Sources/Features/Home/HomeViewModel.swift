@@ -39,7 +39,8 @@ final class CatalogRowState: Identifiable {
             addonBaseUrl: addon.baseUrl,
             catalogId: descriptor.id,
             type: descriptor.apiType,
-            title: title
+            title: title,
+            extras: Dictionary(descriptor.requiredExtraDefaults, uniquingKeysWith: { first, _ in first })
         )
     }
 
@@ -175,19 +176,13 @@ final class HomeViewModel {
         row.isLoading = true
         defer { row.isLoading = false }
 
-        // Some catalogs refuse to answer without a genre; seed the first offered option.
-        var extras: [(String, String)] = []
-        if row.descriptor.requiresGenre, let genre = row.descriptor.genreOptions.first {
-            extras.append(("genre", genre))
-        }
-
         do {
             let items = try await client.fetchCatalog(
                 addon: row.addon,
                 type: row.descriptor.apiType,
                 catalogId: row.descriptor.id,
                 skip: 0,
-                extraArgs: extras
+                extraArgs: row.descriptor.requiredExtraDefaults
             )
             row.setItems(dedupe(items))
             row.nextSkip = items.count
@@ -210,7 +205,10 @@ final class HomeViewModel {
                 type: row.descriptor.apiType,
                 catalogId: row.descriptor.id,
                 // Paging is against what the addon returned, not what survived the filter.
-                skip: row.nextSkip
+                skip: row.nextSkip,
+                // The extras the first page went out with, or page two is another catalog
+                // (upstream 432f9ff0).
+                extraArgs: row.descriptor.requiredExtraDefaults
             )
             row.nextSkip += items.count
             guard !items.isEmpty else {

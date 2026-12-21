@@ -1941,3 +1941,51 @@ after it (four failures in four runs before, one pass in four after), the known 
 Still open: viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), the accessibility audit,
 night mode, ambient mode, the 428/403 User-Agent fallback for an addon-supplied browser agent, and
 the pause screen's cast row (upstream's `PauseOverlay` cast and crew, absent here).
+
+## Upstream moved a seventeenth time: 1.2.0-beta.8 → 1.2.0-beta.9
+
+One tag, `1.2.0-beta.9` (20 December): 94 commits, 132 files, read through the compare API. The
+indexes: no new preference key; `UpstreamSettingsManifest.swift` regenerated at the tag (306 keys,
+none added, none retyped), and the whole-tree key sweep printed the same set as at beta.8. The
+weight is a 2,000-line baseline profile, AutoSync and libass for external ASS (~800), RTL subtitle
+repair, Details and Library performance, and translations. Two lines touch what a viewer sees here
+and one is a wire change.
+
+Ships whole in 1.0.79.
+
+### Defects of ours, found by reading why they needed a change
+
+| Upstream | Ours |
+|---|---|
+| **Hide catalogs with unsatisfied required extras** (432f9ff0, 4376416f, fe69ed16), and send the manifest `default` of a required extra, kept when the row pages | **Same defect, three of them.** Home never left a search-only catalog out, which upstream has done since before 0.8.9: it was requested, showed a skeleton, then hid on its error. A required genre was seeded with the **first option**, where upstream and Stremio send the manifest `default` and leave a catalog without one off Home. And `loadMore` sent no extras, so page two of a genre row was the addon's unfiltered catalog; See All did the same from the first page. Now upstream's four rules (`Models.swift:107`, `:117`, `:143`, `:152`), read by Home's catalog list and order (`AddonStore.swift:185`, `:487`, `:525`); the defaults go out on both pages (`HomeViewModel.swift:185`, `:211`) and travel into See All (`Router.swift:190`, `LibraryView.swift:293`). Pinned by the literals of their `CatalogDescriptorExtensionsTest` in `Upstream120Beta9Tests`. Viewers lose a Home row for a catalog that requires a genre and gives no default, as on Stremio; Discover still offers it with its genre picker. Their sync half is N/A: catalog order and enablement are excluded from the blob (`SettingsBlob.swift:108`). |
+| **Stop paused playback on background** (9706bbc2, second half) | **Same defect.** Leaving the app paused in the credits reported nothing until the player closed, and a system that ended the suspended app meant no watch. Upstream's `emitBackgroundStopScrobble`: from the 80% bar, the stop goes to the trackers, not the addon (`PlayerView.swift:1832`, called at `:273`). |
+| **Keep disabled repos off on refresh** (3b52ba68, one third) | **Same defect, narrower.** A repository whose scrapers the viewer had all switched off got any scraper its manifest added back enabled. Their rule (`PluginStore.swift:243`). The repository toggle was never affected. |
+
+### The rest of the window
+
+| Upstream | Ours |
+|---|---|
+| **MDBList scrobbles on the v2 endpoints, with the app name** (5192f243) | **Ported.** `/v2/scrobble/{start,pause,stop}` (`MDBListClient.swift:764`), where a pause never records a watch; `app_name` is upstream's `NuvioTV` (`:770`), `app_version` this build's. `/scrobble/clear` stays, as theirs. |
+| **Count a repeated MDBList stop as a watch** (9706bbc2, first half) | **Already true in effect.** The 409 is a logged failure here; we apply no scrobble receipt locally for any answer (beta.8's verdict). |
+| **Drop paused playback when marking watched** (5dc6a279) | **Already true here.** Their local snapshot kept a resume point MDBList had deleted; marking watched overwrites our local row (`LibraryStore.swift:313`) and the next refresh reads MDBList's playback afresh. |
+| **Prune orphaned scrapers, refuse a duplicate Nuvio repository** (3b52ba68, the rest) | **Already true here.** Only scrapers of an installed, enabled repository run (`PluginStore.swift:105`); removal drops a repository's scrapers (`:194`); account sync only adds, through the duplicate check (`:139`). No orphan can arise. |
+| **Delay the Details loading skeleton** (3273553e) | **Ported** (`MetaDetailsView.swift:48`, `:67`): 300 ms, then a fade, so a cached title opens without the loading state. |
+| **Reuse watchable episodes, cache release dates, Details recompositions, episode-row entry and player return** (2ea5473e, af34229f, 91d7a61b, 8eef3afd, f9ba16e1, b4995a0f, 4d028bf4 and four more) | **N/A.** Compose recomposition and focus mechanics; the Next Up entry itself was ported at beta.8. |
+| **Submit recent terms without stealing focus** (9283c08d) | **Already true here.** A recent chip searches in place (`SearchView.swift:148`). |
+| **Theme focus ring on stream cards** (0584399e) | **Already true here.** Every palette's `focusRing` (`StreamsView.swift:1597`). |
+| **Add-on subtitles doubled after a preference change** (31f7a9ad, first item) | **Already true here.** A preference change re-filters loaded cues and selects no track (`PlayerView.swift:246`). |
+| **Watched-series badges across poster actions and profile switches** (5d3e4802) | **N/A.** Their holders; our badge reads the library synchronously and the profile rebuilds the tree. |
+| **Continue Watching focus after reorder, Home row focus, Modern collection backdrop, Manage Lists focus** (55b7044c, 6e29d782, 496b966f, 2783184b) | **N/A.** Compose focus stores and hero debounce; SwiftUI focus follows identity. |
+| **Jump from a list to Save** (1da569dd) | **N/A.** Our list picker applies each press and has no Save (beta.8's adaptation). |
+| External libass ASS AutoSync and render mode, post-play libass, cross-cut AutoSync rejection (9742af69, 5a8a37b8, 2301bc98, b2e12b14, b8183f57, 92384065) | **Declined / N/A.** AutoSync is declined (*Declined since 0.8.9*); the rest is their libass build. |
+| Arabic guillemet and tatweel repair (a4896d37) | **N/A**, with beta.8's verdict on their RTL subtitle repair. |
+| RTL voice input, calendar, visuals and focused titles (fc636a19, d189a720, e924cd4c, 176f071c) | **N/A.** English and French only. |
+| Launch fade, Library sort keys, storage backups, sidebar, browse grid, player image requests, baseline profile | **N/A.** Compose, DataStore and ART performance. |
+| Translations (Slovak, Arabic, Italian, Spanish, Japanese, Portuguese, Dutch, Latin American Spanish) | **Declined.** Translation work. |
+
+Unverified on hardware: a v2 scrobble against a live MDBList account, and the background stop
+when tvOS ends a suspended app.
+
+Still open: viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), the accessibility audit,
+night mode, ambient mode, the 428/403 User-Agent fallback for an addon-supplied browser agent, and
+the pause screen's cast row (upstream's `PauseOverlay` cast and crew, absent here).

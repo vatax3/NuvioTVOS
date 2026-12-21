@@ -188,9 +188,9 @@ final class UpstreamBeta8Tests: XCTestCase {
     // MARK: MDBList (f343c42b3)
 
     func testMDBListScrobblesCarryMinProgress() {
-        XCTAssertEqual(MDBListClient.scrobblePath(.stop, minProgress: 85), "/scrobble/stop?min_progress=85")
-        XCTAssertEqual(MDBListClient.scrobblePath(.start, minProgress: 40), "/scrobble/start?min_progress=50")
-        XCTAssertEqual(MDBListClient.scrobblePath(.pause, minProgress: nil), "/scrobble/pause")
+        XCTAssertEqual(MDBListClient.scrobblePath(.stop, minProgress: 85), "/v2/scrobble/stop?min_progress=85")
+        XCTAssertEqual(MDBListClient.scrobblePath(.start, minProgress: 40), "/v2/scrobble/start?min_progress=50")
+        XCTAssertEqual(MDBListClient.scrobblePath(.pause, minProgress: nil), "/v2/scrobble/pause")
     }
 
     // MARK: Smaller fixes

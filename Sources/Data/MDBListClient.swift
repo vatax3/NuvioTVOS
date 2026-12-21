@@ -725,7 +725,13 @@ extension MDBListClient {
 
     // MARK: Scrobble
 
-    /// `POST /scrobble/{start|pause|stop}`.
+    /// `POST /v2/scrobble/{start|pause|stop}`, since 1.2.0-beta.9 (5192f243). MDBList kept the
+    /// old `/scrobble` paths on their previous behaviour and moved the Trakt- and Simkl-like one
+    /// to v2, where a pause never records a watch and a repeated stop answers 409. Every call
+    /// carries `app_name` and `app_version`. `/scrobble/clear` has no v2 and stays as it was.
+    ///
+    /// A 409 on a stop is the watch already recorded. Upstream applies it as a receipt; we apply
+    /// no receipt for any answer, so it is only a logged failure here.
     ///
     /// MDBList takes a percentage where Trakt takes one too and Simkl takes seconds; the caller
     /// passes the percentage so the conversion stays where the runtime is known.
@@ -749,13 +755,23 @@ extension MDBListClient {
             season: season, episode: episode
         ) else { return false }
         body["progress"] = .number(min(100, max(0, progressPercent)))
+        body["app_name"] = .string(Self.scrobbleAppName)
+        body["app_version"] = .string(Self.scrobbleAppVersion)
         return await post(Self.scrobblePath(action, minProgress: minProgress), object: body, token: token)
     }
 
     /// `MDBLIST_MIN_PROGRESS_QUERY_KEY`, as a query on the action's path.
     nonisolated static func scrobblePath(_ action: ScrobbleAction, minProgress: Int?) -> String {
-        guard let minProgress else { return "/scrobble/\(action.rawValue)" }
-        return "/scrobble/\(action.rawValue)?min_progress=\(SimklCompletion.minProgress(Double(minProgress)))"
+        guard let minProgress else { return "/v2/scrobble/\(action.rawValue)" }
+        return "/v2/scrobble/\(action.rawValue)?min_progress=\(SimklCompletion.minProgress(Double(minProgress)))"
+    }
+
+    /// Upstream's `MDBLIST_SCROBBLE_APP_NAME`, sent as theirs is.
+    nonisolated static let scrobbleAppName = "NuvioTV"
+
+    /// Upstream sends `BuildConfig.VERSION_NAME`, or `dev` when blank: this build's version.
+    nonisolated static var scrobbleAppVersion: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?.nilIfBlank ?? "dev"
     }
 
     /// `POST /scrobble/clear`. Removing a title from Continue Watching has to clear the session as

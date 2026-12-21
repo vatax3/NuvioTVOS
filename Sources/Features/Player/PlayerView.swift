@@ -268,7 +268,10 @@ struct PlayerView: View {
             if phase == .active { PlaybackWakeLock.reassert() }
             // The chrome writes its position on the same change; the hop lets that land first,
             // so the flush carries it rather than the previous tick.
-            if phase == .background { Task { library.flushProgress() } }
+            if phase == .background {
+                Task { library.flushProgress() }
+                backgroundCompletionStop()
+            }
         }
         // Ten seconds of the card being the only thing on screen, then it steps aside — Android's
         // `SKIP_INTRO_AUTO_HIDE_TIMEOUT_MS`. The countdown is bound to a state that stops running
@@ -1783,9 +1786,13 @@ struct PlayerView: View {
         EpisodeNumbering.Source(contentId: request.contentId, library: library, addons: addons)
     }
 
-    private func scrobbleStop(progressPercent explicitPercent: Double? = nil) {
-        emitAddonPlayerEvent(.stop)
-        addonPlayerEnded = true
+    /// - Parameter trackersOnly: the background stop below, which reports the finish to the
+    ///   tracking accounts and leaves the addon's playback open, as upstream's does.
+    private func scrobbleStop(progressPercent explicitPercent: Double? = nil, trackersOnly: Bool = false) {
+        if !trackersOnly {
+            emitAddonPlayerEvent(.stop)
+            addonPlayerEnded = true
+        }
         guard !didSendTrackingStop else { return }
         let percent = explicitPercent ?? {
             guard playbackDuration > 0 else { return 0 }
@@ -1816,6 +1823,17 @@ struct PlayerView: View {
         }
         simklSessionActive = false
         mdbListSessionActive = false
+    }
+
+    /// Upstream's `emitBackgroundStopScrobble` (1.2.0-beta.9, 9706bbc2): leaving the app with a
+    /// playback at or past the completion bar reports the stop then. Otherwise a film paused in
+    /// its credits was only ever a pause, and never a watch, whenever the system ended the app
+    /// before the player closed. Below the bar nothing goes out; the stop stays for the close.
+    private func backgroundCompletionStop() {
+        guard playbackDuration > 0 else { return }
+        let percent = min(100, max(0, playbackPosition / playbackDuration * 100))
+        guard percent >= 80 else { return }
+        scrobbleStop(progressPercent: percent, trackersOnly: true)
     }
 
     // MARK: Tracking addons

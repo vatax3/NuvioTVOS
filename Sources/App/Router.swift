@@ -178,7 +178,21 @@ struct CatalogRequest: Hashable, Identifiable {
     /// Search is an ordinary Stremio catalog extra. Carrying it into See All keeps a search row
     /// pageable instead of silently turning it back into the addon's unfiltered catalog.
     var search: String? = nil
-    var id: String { "\(addonBaseUrl)|\(type)|\(catalogId)|\(genre ?? "")|\(search ?? "")" }
+    /// The manifest defaults of the catalog's required extras, which its Home row was requested
+    /// with (`CatalogDescriptor.requiredExtraDefaults`); without them See All asks another catalog.
+    var extras: [String: String] = [:]
+    var id: String {
+        let extras = extras.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
+        return "\(addonBaseUrl)|\(type)|\(catalogId)|\(genre ?? "")|\(search ?? "")|\(extras)"
+    }
+
+    /// What every page of this catalog is requested with.
+    var extraArgs: [(String, String)] {
+        var args = extras.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+        if let genre { args.removeAll { $0.0 == "genre" }; args.append(("genre", genre)) }
+        if let search { args.append(("search", search)) }
+        return args
+    }
 }
 
 // MARK: - Pushed routes

@@ -21,6 +21,9 @@ struct MetaDetailsView: View {
 
     @State private var model = MetaDetailsViewModel()
     @State private var logoFailed = false
+    /// Upstream's `LOADING_SKELETON_DELAY_MS` (1.2.0-beta.9, 3273553e): the loading state waits
+    /// 300 ms and fades in, so a title that answers from cache opens without flashing it.
+    @State private var showsLoadingState = false
     /// The long-press overlay on an episode. Held here rather than on the router because it is
     /// only reachable from this screen and dies with it.
     @State private var episodeOptions: EpisodeOptionsRequest?
@@ -42,7 +45,10 @@ struct MetaDetailsView: View {
                 )
 
                 if model.isLoading && model.meta == nil {
-                    NuvioLoadingView(message: L10n.text("detail.loading", fallback: "Loading details…"))
+                    if showsLoadingState {
+                        NuvioLoadingView(message: L10n.text("detail.loading", fallback: "Loading details…"))
+                            .transition(.opacity)
+                    }
                 } else if let meta = model.meta {
                     content(meta: meta, size: proxy.size)
                 } else {
@@ -56,6 +62,10 @@ struct MetaDetailsView: View {
         .background(colors.background)
         // More like this, the franchise row and the cast rail.
         .customPosterScreen(.details, settings: settings)
+        .task {
+            try? await Task.sleep(for: .milliseconds(300))
+            withAnimation(.easeOut(duration: 0.25)) { showsLoadingState = true }
+        }
         .task {
             shuffle.beginVisit(contentId: request.id)
             await model.load(request: request, addonStore: addons, settings: settings)

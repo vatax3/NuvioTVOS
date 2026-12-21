@@ -182,7 +182,7 @@ final class AddonStore {
     var orderedHomeCatalogs: [(addon: Addon, catalog: CatalogDescriptor)] {
         var byKey: [String: (addon: Addon, catalog: CatalogDescriptor)] = [:]
         for addon in enabledAddons {
-            for catalog in addon.catalogs where catalog.showInHome {
+            for catalog in addon.catalogs where catalog.shouldShowOnHome {
                 byKey["\(addon.baseUrl)#\(catalog.descriptorKey)"] = (addon: addon, catalog: catalog)
             }
         }
@@ -484,7 +484,7 @@ final class AddonStore {
         let disabled = Set(catalogOrder.filter { !$0.enabled }.map(\.rowKey))
         let catalogs = enabledAddons.flatMap { addon in
             addon.catalogs
-                .filter(\.showInHome)
+                .filter(\.shouldShowOnHome)
                 .map { HomeRowOrder.Catalog(key: "\(addon.baseUrl)#\($0.descriptorKey)", owner: addon.baseUrl) }
         }
         return HomeRowOrder.merge(
@@ -522,7 +522,7 @@ final class AddonStore {
             CatalogOrderEntry(
                 addonBaseUrl: $0.addon.baseUrl,
                 catalogKey: $0.catalog.descriptorKey,
-                enabled: $0.catalog.showInHome
+                enabled: $0.catalog.shouldShowOnHome
             )
         }
         let availableCollections = (collectionIds ?? []).map { CatalogOrderEntry(collectionId: $0) }

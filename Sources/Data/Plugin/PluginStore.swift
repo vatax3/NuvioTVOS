@@ -237,6 +237,10 @@ final class PluginStore {
     ) async {
         // Scraper files sit next to manifest.json unless the entry gives an absolute URL.
         let base = manifestUrl.split(separator: "/").dropLast().joined(separator: "/")
+        // Upstream 3b52ba68 (1.2.0-beta.9): a repository whose scrapers the viewer has all
+        // switched off stays off, so one the manifest adds on a refresh arrives off too.
+        let installed = scrapers(inRepository: repository.id)
+        let repositoryOff = installed.contains(where: \.manifestEnabled) && !installed.contains(where: \.enabled)
 
         for info in infos {
             // A manifest can exclude a platform outright; respect that rather than shipping a
@@ -266,7 +270,7 @@ final class PluginStore {
                 supportedTypes: info.supportedTypes ?? ["movie", "tv"],
                 contentLanguage: info.contentLanguage ?? [],
                 // A refresh must not silently re-enable something the viewer switched off.
-                enabled: existing?.enabled ?? (info.enabled ?? true),
+                enabled: existing?.enabled ?? (!repositoryOff && (info.enabled ?? true)),
                 manifestEnabled: info.enabled ?? true,
                 code: code
             )
