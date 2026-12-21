@@ -24,12 +24,14 @@ struct EpisodeOptionsDialog: View {
     @Environment(Router.self) private var router
     @Environment(AddonStore.self) private var addons
     @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(ViewerRatingsStore.self) private var viewerRatings
     @State private var tracking = TrackingWriteService()
     /// The answer to a rewatch action, shown in place: the dialog stays until the viewer leaves it.
     @State private var rewatchStatus: String?
 
     let request: EpisodeOptionsRequest
     let onPlay: (Video) -> Void
+    var onRate: ((Video) -> Void)? = nil
     let onDismiss: () -> Void
 
     @FocusState private var focused: EpisodeOptionsPolicy.Action?
@@ -62,8 +64,24 @@ struct EpisodeOptionsDialog: View {
                 SimklRewatchRuns.rewatchedCatalogueEpisodes(of: run.contentId, in: simklAccount.snapshot.rewatchSessions)
                     .contains(.init(season: video.season ?? 0, episode: video.episode ?? 0))
             } ?? false,
-            hasActiveRewatch: run != nil
+            hasActiveRewatch: run != nil,
+            canRate: episodeRatingProvider != nil && onRate != nil
         )
+    }
+
+    private var episodeRatingMedia: RatingMediaReference {
+        RatingMediaReference.from(meta: meta, episode: video)
+    }
+
+    private var episodeRatingProvider: TrackingProviderId? {
+        guard let provider = settings.effectiveRatingSource,
+              ViewerRatings.supports(episodeRatingMedia, provider: provider) else { return nil }
+        return provider
+    }
+
+    private var currentEpisodeRating: Double? {
+        guard let provider = episodeRatingProvider else { return nil }
+        return viewerRatings.rating(for: episodeRatingMedia, provider: provider)
     }
 
     /// The open Simkl rewatch run of this series.
@@ -196,6 +214,11 @@ struct EpisodeOptionsDialog: View {
             return L10n.text("episode_options.mark_rewatched", fallback: "Mark as rewatched")
         case .unmarkRewatched:
             return L10n.text("episode_options.mark_not_rewatched", fallback: "Mark as not rewatched")
+        case .rateEpisode:
+            if let rating = currentEpisodeRating {
+                return L10n.format("rating.rated", fallback: "Rated %@/10", ViewerRatings.format(rating))
+            }
+            return L10n.text("rating.rate_episode", fallback: "Rate episode")
         }
     }
 
@@ -238,6 +261,11 @@ struct EpisodeOptionsDialog: View {
 
         case .unmarkRewatched:
             Task { await removeRewatch() }
+            return
+
+        case .rateEpisode:
+            onDismiss()
+            onRate?(video)
             return
         }
         onDismiss()

@@ -10,6 +10,7 @@ struct MetaDetailsView: View {
     @Environment(Router.self) private var router
     @Environment(PluginStore.self) private var plugins
     @Environment(EpisodeShuffleStore.self) private var shuffle
+    @Environment(ViewerRatingsStore.self) private var viewerRatings
 
     let request: DetailRequest
 
@@ -27,6 +28,9 @@ struct MetaDetailsView: View {
     /// The long-press overlay on an episode. Held here rather than on the router because it is
     /// only reachable from this screen and dies with it.
     @State private var episodeOptions: EpisodeOptionsRequest?
+    @State private var ratingTarget: RatingDialogTarget?
+    @State private var ratingBanner: (message: String, isError: Bool)?
+    @State private var ratingBannerTask: Task<Void, Never>?
     @State private var showsShuffleOptions = false
     /// Upstream's `onLibraryLongPress`: holding the library button chooses the status.
     @State private var showsStatusPicker = false
@@ -70,6 +74,9 @@ struct MetaDetailsView: View {
             shuffle.beginVisit(contentId: request.id)
             await model.load(request: request, addonStore: addons, settings: settings)
         }
+        .task(id: settings.effectiveRatingSource) {
+            await viewerRatings.ensureLoaded(settings: settings)
+        }
         // The episode list is what lets Continue Watching offer the *next* episode once one is
         // finished, and the rail is drawn before any addon could answer. Cached here rather than
         // fetched there. See `NextUpProjection`.
@@ -85,7 +92,16 @@ struct MetaDetailsView: View {
                 EpisodeOptionsDialog(
                     request: request,
                     onPlay: { playEpisode($0) },
+                    onRate: { video in openEpisodeRating(meta: request.meta, video: video) },
                     onDismiss: { episodeOptions = nil }
+                )
+            } else if let target = ratingTarget {
+                RatingDialog(
+                    target: target,
+                    onResult: { saved, removed, provider in
+                        showRatingResult(saved: saved, removed: removed, provider: provider)
+                    },
+                    onDismiss: { ratingTarget = nil }
                 )
             } else if showsShuffleOptions {
                 EpisodeShuffleDialog(
@@ -303,6 +319,7 @@ struct MetaDetailsView: View {
             actionButtons(meta)
             playbackUnavailableBanner(meta)
             trackingWriteBanner
+            ratingResultBanner
         }
     }
 
@@ -496,6 +513,23 @@ struct MetaDetailsView: View {
                 .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: watched))
             }
 
+            if let provider = settings.effectiveRatingSource {
+                let media = RatingMediaReference.from(meta: meta)
+                if ViewerRatings.supports(media, provider: provider) {
+                    RatingActionButton(
+                        rating: viewerRatings.rating(for: media, provider: provider),
+                        onTap: {
+                            ratingTarget = RatingDialogTarget(
+                                media: media,
+                                title: meta.name,
+                                subtitle: nil,
+                                provider: provider
+                            )
+                        }
+                    )
+                }
+            }
+
             if settings.tracking.showMetaComments,
                !settings.tracking.traktClientId.isEmpty,
                let imdbId = meta.imdbId?.nilIfBlank ?? (meta.id.hasPrefix("tt") ? meta.id : nil) {
@@ -617,6 +651,53 @@ struct MetaDetailsView: View {
             .foregroundStyle(colors.error)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: dp(620), alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var ratingResultBanner: some View {
+        if let banner = ratingBanner {
+            Label(banner.message, systemImage: banner.isError ? "exclamationmark.icloud" : "star.fill")
+                .nuvioText(NuvioTextStyles.bodyCompact)
+                .foregroundStyle(banner.isError ? colors.error : colors.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: dp(620), alignment: .leading)
+        }
+    }
+
+    private func openEpisodeRating(meta: Meta, video: Video) {
+        guard let provider = settings.effectiveRatingSource else { return }
+        let media = RatingMediaReference.from(meta: meta, episode: video)
+        guard ViewerRatings.supports(media, provider: provider) else { return }
+        let subtitle: String
+        if let season = video.season, let episode = video.episode {
+            subtitle = "\(meta.name) · S\(season)E\(episode)"
+        } else {
+            subtitle = meta.name
+        }
+        ratingTarget = RatingDialogTarget(
+            media: media,
+            title: video.name ?? video.title ?? subtitle,
+            subtitle: subtitle,
+            provider: provider
+        )
+    }
+
+    private func showRatingResult(saved: Bool, removed: Bool, provider: TrackingProviderId) {
+        let message: String
+        if !saved {
+            message = L10n.format("rating.failed", fallback: "Couldn't update your rating on %@", provider.displayName)
+        } else if removed {
+            message = L10n.text("rating.removed", fallback: "Rating removed")
+        } else {
+            message = L10n.text("rating.saved", fallback: "Rating saved")
+        }
+        ratingBanner = (message, !saved)
+        ratingBannerTask?.cancel()
+        ratingBannerTask = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            ratingBanner = nil
         }
     }
 

@@ -317,6 +317,15 @@ struct TrackingSettingsContent: View {
                     )
                 )
                 SettingsOptionRow(
+                    title: L10n.text("settings.integrations.ratings", fallback: "Ratings"),
+                    subtitle: connectedProviders.isEmpty
+                        ? L10n.text("settings.integrations.ratings_sub", fallback: "Where your ratings are saved and shown from")
+                        : tracking.ratingSourceOption.descriptionText,
+                    systemImage: "star",
+                    options: TrackingSources.availableRatingSources(connected: connectedProviders),
+                    selection: $tracking.ratingSourceOption
+                )
+                SettingsOptionRow(
                     title: L10n.text("settings.integrations.more_like_this", fallback: "More like this"),
                     systemImage: "square.stack.3d.up",
                     selection: $tracking.moreLikeThisSource

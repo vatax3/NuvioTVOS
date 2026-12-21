@@ -162,6 +162,8 @@ struct SimklSyncEntry: Codable, Hashable, Sendable {
     var isRewatch = false
     var rewatchId: Int64?
     var rewatchStatus: String?
+    var userRating: Int?
+    var userRatedAt: String?
 
     init(
         mediaType: SimklMediaType = .shows,
@@ -172,7 +174,9 @@ struct SimklSyncEntry: Codable, Hashable, Sendable {
         seasons: [SimklSyncSeason] = [],
         isRewatch: Bool = false,
         rewatchId: Int64? = nil,
-        rewatchStatus: String? = nil
+        rewatchStatus: String? = nil,
+        userRating: Int? = nil,
+        userRatedAt: String? = nil
     ) {
         self.mediaType = mediaType
         self.lastWatchedAt = lastWatchedAt
@@ -183,6 +187,8 @@ struct SimklSyncEntry: Codable, Hashable, Sendable {
         self.isRewatch = isRewatch
         self.rewatchId = rewatchId
         self.rewatchStatus = rewatchStatus
+        self.userRating = userRating
+        self.userRatedAt = userRatedAt
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -194,6 +200,8 @@ struct SimklSyncEntry: Codable, Hashable, Sendable {
         case isRewatch = "is_rewatch"
         case rewatchId = "rewatch_id"
         case rewatchStatus = "rewatch_status"
+        case userRating = "user_rating"
+        case userRatedAt = "user_rated_at"
     }
 
     init(from decoder: Decoder) throws {
@@ -212,6 +220,8 @@ struct SimklSyncEntry: Codable, Hashable, Sendable {
         rewatchId = (try? container.decodeIfPresent(SimklFlexibleID.self, forKey: .rewatchId))
             .flatMap { $0.flatMap { Int64($0.value) } }
         rewatchStatus = try? container.decodeIfPresent(String.self, forKey: .rewatchStatus)
+        userRating = try? container.decodeIfPresent(Int.self, forKey: .userRating)
+        userRatedAt = try? container.decodeIfPresent(String.self, forKey: .userRatedAt)
     }
 
     var media: SimklSyncMedia? { movie ?? show }

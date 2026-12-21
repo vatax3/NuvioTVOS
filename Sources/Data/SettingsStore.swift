@@ -209,6 +209,12 @@ final class AppSettings {
         )
     }
 
+    var effectiveRatingSource: TrackingProviderId? {
+        TrackingSources.effectiveRatingSource(
+            tracking.ratingSource, connected: connectedTrackingProviders
+        )
+    }
+
     /// Resolved poster geometry, injected into the environment so every rail and grid picks up
     /// the viewer's Layout settings instead of the static tokens.
     var posterMetrics: PosterMetrics {

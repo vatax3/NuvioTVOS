@@ -184,6 +184,24 @@ final class TrackingSettingsStore: PreferenceStore {
         set { setOption("library_source_mode", newValue) }
     }
 
+    /// `rating_source`: which tracking account reads and saves the viewer's own ratings.
+    /// Absent when off, matching upstream's `TraktSettingsDataStore.setRatingSource`.
+    var ratingSource: TrackingProviderId? {
+        get { TrackingProviderId.fromStorage(storedValue("rating_source") as? String) }
+        set {
+            if let newValue {
+                setString("rating_source", newValue.rawValue)
+            } else {
+                remove("rating_source")
+            }
+        }
+    }
+
+    var ratingSourceOption: RatingSourceOption {
+        get { RatingSourceOption(provider: ratingSource) }
+        set { ratingSource = newValue.providerId }
+    }
+
     /// `remembered_watch_progress_source` and `remembered_library_source_mode`: the account source
     /// a disconnect replaced, restored when that account connects again.
     var rememberedWatchProgressSource: WatchProgressSource? {

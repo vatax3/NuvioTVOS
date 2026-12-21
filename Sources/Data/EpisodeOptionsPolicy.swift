@@ -17,6 +17,7 @@ enum EpisodeOptionsPolicy {
         case markPreviousWatched
         case markRewatched
         case unmarkRewatched
+        case rateEpisode
         case openComments
 
         var id: String { rawValue }
@@ -32,6 +33,7 @@ enum EpisodeOptionsPolicy {
             case .markPreviousWatched: return "text.line.first.and.arrowtriangle.forward"
             case .markRewatched: return "arrow.clockwise"
             case .unmarkRewatched: return "arrow.uturn.backward"
+            case .rateEpisode: return "star"
             case .openComments: return "bubble.left.and.bubble.right"
             }
         }
@@ -59,6 +61,8 @@ enum EpisodeOptionsPolicy {
         var isRewatched: Bool = false
         /// The account runs a rewatch of the series (upstream's `hasActiveRewatch`).
         var hasActiveRewatch: Bool = false
+        /// An active rating source that supports episodes (Trakt or MDBList; Simkl does not).
+        var canRate: Bool = false
     }
 
     /// The rows, in the order they are drawn.
@@ -82,6 +86,9 @@ enum EpisodeOptionsPolicy {
         actions.append(context.isSeasonWatched ? .markSeasonUnwatched : .markSeasonWatched)
         if context.hasPreviousEpisodes {
             actions.append(.markPreviousWatched)
+        }
+        if context.canRate {
+            actions.append(.rateEpisode)
         }
         if context.canOpenComments {
             actions.append(.openComments)

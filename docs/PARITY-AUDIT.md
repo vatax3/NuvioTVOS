@@ -1989,3 +1989,23 @@ when tvOS ends a suspended app.
 Still open: viewer ratings, media servers (Jellyfin, Emby, Plex and Silo), the accessibility audit,
 night mode, ambient mode, the 428/403 User-Agent fallback for an addon-supplied browser agent, and
 the pause screen's cast row (upstream's `PauseOverlay` cast and crew, absent here).
+
+## Backlog: viewer ratings (1.0.80)
+
+Ported from upstream `1.2.0-beta.9` (`TrackingRatings.kt`, `TraktRatings.kt`, `SimklRatings.kt`,
+`MdbListUserRatings.kt`, `MdbListUserRatingDecoder.kt`, `RatingActionButton.kt`, `RatingPanel.kt`,
+`RatingStars.kt`). The marker in [UPSTREAM-PARITY.md](UPSTREAM-PARITY.md) stays at `1.2.0-beta.9`.
+
+| Upstream | Ours |
+|---|---|
+| **`rating_source` preference** (`TraktSettingsDataStore.kt`) | **Ported.** `TrackingSettingsStore.ratingSource` (`IntegrationSettingsStores.swift:188`), stored under `trakt_settings`/`rating_source` (removed when off, matching upstream's bytes in `SettingsBlob`), resolved against connected providers via `AppSettings.effectiveRatingSource` (`SettingsStore.swift:212`), and configured in Settings → Integrations → Sources (`IntegrationsSettingsContent.swift:320`). |
+| **Trakt ratings read & write** (`TraktRatings.kt`, `TraktApi.kt`) | **Ported.** `GET /sync/ratings/{movies,shows,episodes}` and `POST /sync/ratings` + `/sync/ratings/remove` (`ViewerRatings.swift:187`, `:531`), with `not_found` and `added` validation. Adaptation: cached in `ViewerRatingsStore` (`ViewerRatings.swift:415`) rather than a durable Trakt snapshot engine; anime episode remapping is not applied. |
+| **Simkl ratings read & write** (`SimklRatings.kt`) | **Ported.** Decodes `user_rating`/`user_rated_at` on `SimklSyncEntry` (`SimklSyncModels.swift:172`) and `GET /sync/all-items/`, writes `POST /sync/ratings` and `/sync/ratings/remove` with upstream's bucket rules (`movies`, `anime` on add, `shows` on anime remove) and `not_found` checks (`ViewerRatings.swift:267`). Movies and shows/anime only; episodes excluded. |
+| **MDBList user ratings read & write** (`MdbListUserRatings.kt`, `MdbListUserRatingDecoder.kt`) | **Ported.** Paginated `GET /sync/ratings` (`rating_precise` preferred over `rating`, unreadable rows skipped) and `POST /sync/ratings` + `/sync/ratings/remove` using episode IDs when known and nested show/season/episode payloads otherwise (`ViewerRatings.swift:331`). |
+| **Details Rate button, rating dialog & episode rating** (`RatingActionButton.kt`, `RatingPanel.kt`, `RatingStars.kt`) | **Ported.** `RatingActionButton` and `RatingDialog` (`RatingDialog.swift:15`, `:53`) on `MetaDetailsView` (`MetaDetailsView.swift:499`) and `EpisodeOptionsPolicy.Action.rateEpisode` (`EpisodeOptionsPolicy.swift:20`, `EpisodeOptions.swift:217`). Adaptation: tvOS focusable 5-star half-step bar using `.onMoveCommand` left/right (1–10) and Select to save. |
+
+Unverified on hardware: live rating reads and writes against Trakt, Simkl and MDBList accounts.
+
+Still open: media servers (Jellyfin, Emby, Plex and Silo), the accessibility audit, night mode,
+ambient mode, the 428/403 User-Agent fallback for an addon-supplied browser agent, and the pause
+screen's cast row (upstream's `PauseOverlay` cast and crew, absent here).
