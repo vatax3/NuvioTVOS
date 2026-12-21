@@ -163,11 +163,11 @@ struct SettingsView: View {
     @Environment(PartyStore.self) private var party
 
     enum Section: String, CaseIterable, Identifiable {
-        // Order and grouping mirror the Android rail: Account, Profiles, Watch party, Appearance,
-        // Layout, Content & Discovery, Integrations, Playback, Advanced, Tracking, About.
-        // Experience mode is not a rail entry there either — it lives inside Advanced.
-        case account, profiles, watchParty, appearance, layout, contentDiscovery, integrations,
-             mediaServers, playback, advanced, tracking, about
+        // Order and grouping mirror the Android rail (`SettingsScreen.kt`): Account, Profiles,
+        // Watch party, Appearance, Layout, Content & Discovery, Media servers, Playback,
+        // Integrations, Tracking, Advanced, About.
+        case account, profiles, watchParty, appearance, layout, contentDiscovery, mediaServers,
+             playback, integrations, tracking, advanced, about
         var id: String { rawValue }
 
         var title: String {

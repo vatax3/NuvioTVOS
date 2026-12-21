@@ -1652,3 +1652,10 @@
 "settings.media_servers.silo_choose_profile" = "Choose a Silo profile";
 "settings.media_servers.silo_pin_placeholder" = "Profile PIN";
 "settings.media_servers.silo_waiting" = "Waiting for approval…";
+"detail.networks" = "Networks";
+"detail.studios" = "Studios";
+"detail.comments" = "Comments";
+"detail.episodes" = "Episodes";
+"detail.cast" = "Cast";
+"detail.season_one" = "1 season";
+"detail.seasons_many" = "%@ seasons";

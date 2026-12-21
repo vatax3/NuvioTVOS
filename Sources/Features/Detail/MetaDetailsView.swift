@@ -197,7 +197,7 @@ struct MetaDetailsView: View {
 
                 if !meta.networks.isEmpty {
                     CompanySection(
-                        title: "Networks",
+                        title: L10n.text("detail.networks", fallback: "Networks"),
                         companies: meta.networks,
                         contentType: meta.apiType,
                         isNetwork: true
@@ -206,7 +206,7 @@ struct MetaDetailsView: View {
 
                 if !meta.productionCompanies.isEmpty {
                     CompanySection(
-                        title: "Studios",
+                        title: L10n.text("detail.studios", fallback: "Studios"),
                         companies: meta.productionCompanies,
                         contentType: meta.apiType,
                         isNetwork: false
@@ -310,7 +310,12 @@ struct MetaDetailsView: View {
         if let runtime = meta.runtime?.nilIfBlank { tokens.append(runtime) }
         if let status = meta.status?.nilIfBlank, meta.type == .series { tokens.append(status) }
         if meta.type == .series, !meta.seasons.isEmpty {
-            tokens.append("\(meta.seasons.count) season\(meta.seasons.count == 1 ? "" : "s")")
+            let count = meta.seasons.count
+            tokens.append(
+                count == 1
+                    ? L10n.text("detail.season_one", fallback: "1 season")
+                    : L10n.format("detail.seasons_many", fallback: "%@ seasons", "\(count)")
+            )
         }
         return tokens
     }
@@ -462,15 +467,12 @@ struct MetaDetailsView: View {
             // settings — otherwise the row grows a control most people have no use for.
             if meta.type == .series, settings.layout.randomEpisodeEnabled {
                 Button(action: { showsShuffleOptions = true }) {
-                    HStack(spacing: NuvioTheme.spacing.sm) {
-                        Image(systemName: "shuffle")
-                        Text(L10n.text("detail.shuffle", fallback: "Shuffle"))
-                    }
-                    .nuvioText(NuvioTextStyles.button)
-                    .padding(.horizontal, NuvioTheme.spacing.xl)
-                    .frame(height: NuvioTheme.components.buttonHeight)
+                    Image(systemName: "shuffle")
+                        .nuvioText(NuvioTextStyles.button)
+                        .frame(width: NuvioTheme.components.buttonHeight, height: NuvioTheme.components.buttonHeight)
                 }
                 .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: isShuffling))
+                .accessibilityLabel(L10n.text("detail.shuffle", fallback: "Shuffle"))
             }
 
             Button(action: {
@@ -503,17 +505,14 @@ struct MetaDetailsView: View {
                     )
                     Task { await marker.toggle(meta.preview(), watched: !watched) }
                 }) {
-                    HStack(spacing: NuvioTheme.spacing.sm) {
-                        Image(systemName: watched ? "eye.fill" : "eye")
-                        Text(watched
-                             ? L10n.text("poster_options.mark_unwatched")
-                             : L10n.text("poster_options.mark_watched"))
-                    }
-                    .nuvioText(NuvioTextStyles.button)
-                    .padding(.horizontal, NuvioTheme.spacing.xl)
-                    .frame(height: NuvioTheme.components.buttonHeight)
+                    Image(systemName: watched ? "eye.fill" : "eye")
+                        .nuvioText(NuvioTextStyles.button)
+                        .frame(width: NuvioTheme.components.buttonHeight, height: NuvioTheme.components.buttonHeight)
                 }
                 .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: watched))
+                .accessibilityLabel(watched
+                    ? L10n.text("poster_options.mark_unwatched")
+                    : L10n.text("poster_options.mark_watched"))
             }
 
             if let provider = settings.effectiveRatingSource {
@@ -541,28 +540,22 @@ struct MetaDetailsView: View {
                         imdbId: imdbId, contentType: meta.apiType, title: meta.name
                     )))
                 }) {
-                    HStack(spacing: NuvioTheme.spacing.sm) {
-                        Image(systemName: "bubble.left.and.bubble.right")
-                        Text("Comments")
-                    }
-                    .nuvioText(NuvioTextStyles.button)
-                    .padding(.horizontal, NuvioTheme.spacing.xl)
-                    .frame(height: NuvioTheme.components.buttonHeight)
+                    Image(systemName: "bubble.left.and.bubble.right")
+                        .nuvioText(NuvioTextStyles.button)
+                        .frame(width: NuvioTheme.components.buttonHeight, height: NuvioTheme.components.buttonHeight)
                 }
                 .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary))
+                .accessibilityLabel(L10n.text("detail.comments", fallback: "Comments"))
             }
 
             if settings.layout.detailPageTrailerButtonEnabled, let trailer = trailerYouTubeId(meta) {
                 Button(action: { TrailerLauncher.open(youTubeId: trailer) }) {
-                    HStack(spacing: NuvioTheme.spacing.sm) {
-                        Image(systemName: "film")
-                        Text("Trailer")
-                    }
-                    .nuvioText(NuvioTextStyles.button)
-                    .padding(.horizontal, NuvioTheme.spacing.xl)
-                    .frame(height: NuvioTheme.components.buttonHeight)
+                    Image(systemName: "film")
+                        .nuvioText(NuvioTextStyles.button)
+                        .frame(width: NuvioTheme.components.buttonHeight, height: NuvioTheme.components.buttonHeight)
                 }
                 .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary))
+                .accessibilityLabel(L10n.text("detail.trailer", fallback: "Trailer"))
                 .disabled(!TrailerLauncher.isAvailable)
             }
         }
@@ -855,7 +848,7 @@ struct EpisodesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: NuvioTheme.spacing.lg) {
-            Text("Episodes")
+            Text(L10n.text("detail.episodes", fallback: "Episodes"))
                 .nuvioText(NuvioTextStyles.sectionTitle)
                 .foregroundStyle(colors.textPrimary)
                 .padding(.horizontal, NuvioTheme.components.row.horizontalPadding)
@@ -1093,7 +1086,7 @@ struct CastSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: NuvioTheme.spacing.lg) {
-            Text("Cast")
+            Text(L10n.text("detail.cast", fallback: "Cast"))
                 .nuvioText(NuvioTextStyles.sectionTitle)
                 .foregroundStyle(colors.textPrimary)
                 .padding(.horizontal, NuvioTheme.components.row.horizontalPadding)

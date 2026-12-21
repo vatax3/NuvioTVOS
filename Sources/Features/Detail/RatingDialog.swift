@@ -10,21 +10,25 @@ struct RatingDialogTarget: Identifiable, Hashable {
     var id: String { "\(provider.rawValue):\(media.stableKey)" }
 }
 
-/// Pill button on the Details hero — port of upstream's `RatingActionButton`.
+/// Compact pill button on the Details hero — port of upstream's `RatingActionButton`.
 ///
-/// Shows `Rate` when unrated and the formatted score (`8`, `8.5`) with a filled star when rated.
+/// Renders as an icon-only circle when unrated and expands with the formatted score (`8`, `8.5`)
+/// beside a filled star once rated, keeping the hero action row compact.
 struct RatingActionButton: View {
     let rating: Double?
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: NuvioTheme.spacing.sm) {
+            HStack(spacing: NuvioTheme.spacing.xs) {
                 Image(systemName: rating != nil ? "star.fill" : "star")
-                Text(rating.map(ViewerRatings.format) ?? L10n.text("rating.rate", fallback: "Rate"))
+                if let rating {
+                    Text(ViewerRatings.format(rating))
+                }
             }
             .nuvioText(NuvioTextStyles.button)
-            .padding(.horizontal, NuvioTheme.spacing.xl)
+            .padding(.horizontal, rating != nil ? NuvioTheme.spacing.lg : 0)
+            .frame(minWidth: NuvioTheme.components.buttonHeight)
             .frame(height: NuvioTheme.components.buttonHeight)
         }
         .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: rating != nil))
