@@ -97,6 +97,7 @@ struct PlayerView: View {
     /// a few pixels apart.
     @State private var showsPauseOverlay = false
     @State private var pauseOverlayTask: Task<Void, Never>?
+    @State private var pauseMetadata = PlayerPauseMetadata()
     @State private var isPaused = false
     /// What the engine underneath is drawing: its transport, and whether a panel is over the
     /// picture. Both host cards are placed against it — see `PlayerChromeState`.
@@ -240,6 +241,7 @@ struct PlayerView: View {
             #endif
             await loadSubtitles()
             await loadParentalGuide()
+            await loadPauseMetadata()
         }
         // Changing the setting mid-film re-filters what is loaded rather than refetching it.
         .onChange(of: settings.subtitleStyle.stripsSDH) { _, strips in
@@ -1087,8 +1089,13 @@ struct PlayerView: View {
             PlayerLoadingOverlay(request: request, showsDetail: settings.player.showPlayerLoadingStatus)
                 .transition(.opacity)
         } else if showsPauseOverlay {
-            PlayerPauseOverlay(request: request, showsClock: settings.player.osdClockEnabled)
-                .transition(.opacity)
+            PlayerPauseOverlay(
+                request: request,
+                showsClock: settings.player.osdClockEnabled,
+                metadata: pauseMetadata,
+                onDismiss: dismissPauseOverlay
+            )
+            .transition(.opacity)
         }
 
         if showsParentalGuide {
@@ -1255,6 +1262,54 @@ struct PlayerView: View {
         guard settings.player.parentalGuideEnabled, let imdbId = request.imdbId else { return }
         parentalWarnings = await ParentalGuideClient.shared.warnings(imdbId: imdbId)
         showParentalGuideIfReady()
+    }
+
+    /// Loads title metadata and cast for the pause screen (upstream's `PauseOverlay`).
+    /// Hits `StremioClient`'s cache when playback started from Details, and enriches cast photos
+    /// from TMDB when credits enrichment is enabled.
+    private func loadPauseMetadata() async {
+        guard settings.player.pauseOverlayEnabled else { return }
+        var meta: Meta?
+        let candidates = addons.addonsProviding(
+            resource: "meta", type: request.contentType, id: request.contentId
+        )
+        for addon in candidates {
+            if let fetched = try? await StremioClient.shared.fetchMeta(
+                addon: addon, type: request.contentType, id: request.contentId
+            ) {
+                meta = fetched
+                break
+            }
+        }
+
+        var logo = request.logo?.nilIfBlank ?? meta?.logo?.nilIfBlank
+        let year = meta?.releaseInfo?.nilIfBlank ?? request.preview?.year.map(String.init)
+        let episodeOverview = meta?.videos.first(where: { $0.id == request.videoId })?.overview?.nilIfBlank
+        var description = episodeOverview ?? meta?.description?.nilIfBlank ?? request.preview?.description?.nilIfBlank
+        var cast = meta?.castMembers ?? []
+
+        if settings.tmdb.isUsable,
+           let imdbId = request.imdbId?.nilIfBlank ?? meta?.imdbId?.nilIfBlank ?? (request.contentId.hasPrefix("tt") ? request.contentId : nil) {
+            let enrichment = await TMDBClient.shared.enrich(
+                imdbId: imdbId,
+                type: ContentType.from(request.contentType),
+                apiKey: settings.tmdb.apiKey,
+                language: settings.tmdb.language,
+                options: settings.tmdbOptions
+            )
+            if let enrichment {
+                if settings.tmdb.useArtwork { logo = logo ?? enrichment.logo?.nilIfBlank }
+                if settings.tmdb.useBasicInfo { description = description ?? enrichment.overview?.nilIfBlank }
+                if settings.tmdb.useCredits, !enrichment.cast.isEmpty { cast = enrichment.cast }
+            }
+        }
+
+        pauseMetadata = PlayerPauseMetadata(
+            logo: logo,
+            year: year,
+            description: description,
+            cast: cast
+        )
     }
 
     /// Upstream's `tryShowParentalGuide` (1.2.0-beta.5, 5cd847de): once, and only after playback

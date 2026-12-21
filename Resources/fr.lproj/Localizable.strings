@@ -1605,3 +1605,6 @@
 "settings.integrations.ratings_trakt_desc" = "Notez des films, séries et épisodes.";
 "settings.integrations.ratings_simkl_desc" = "Notez des films et séries. Noter un titre absent de vos listes Simkl l'y ajoute.";
 "settings.integrations.ratings_mdblist_desc" = "Notez des films, séries et épisodes.";
+"player.pause_cast" = "Distribution";
+"player.pause_back_to_details" = "Retour aux détails";
+"player.pause_as_character" = "dans le rôle de %@";

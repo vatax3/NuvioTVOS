@@ -2009,3 +2009,19 @@ Unverified on hardware: live rating reads and writes against Trakt, Simkl and MD
 Still open: media servers (Jellyfin, Emby, Plex and Silo), the accessibility audit, night mode,
 ambient mode, the 428/403 User-Agent fallback for an addon-supplied browser agent, and the pause
 screen's cast row (upstream's `PauseOverlay` cast and crew, absent here).
+
+## Backlog: pause screen cast row (1.0.81)
+
+Ported from upstream `1.2.0-beta.9` (`PauseOverlay.kt`, including commit `7fa7fbfd5` /
+`mergePauseCast`). The marker in [UPSTREAM-PARITY.md](UPSTREAM-PARITY.md) stays at `1.2.0-beta.9`.
+
+| Upstream | Ours |
+|---|---|
+| **Pause overlay logo, year, synopsis and cast row** (`PauseOverlay.kt`) | **Ported.** `PlayerPauseOverlay` (`PlayerStatusOverlay.swift:109`) renders the clearlogo (falling back to title), year and season/episode tag, episode title, 3-line synopsis, and a focusable horizontal cast row of up to 8 chips. `PlayerView.loadPauseMetadata` (`PlayerView.swift:1265`) reads cached addon metadata and enriches cast photos from TMDB when credits enrichment is enabled. |
+| **Deduplicated cast & crew** (`mergePauseCast`, 7fa7fbfd5) | **Ported.** `PauseOverlayCast.merge` (`PlayerStatusOverlay.swift:79`), pinned by `PauseOverlayCastTests` (`PauseOverlayCastTests.swift`): merges by `tmdbId` or lowercased name in first-seen order, joins distinct roles with `" / "`, and keeps the first non-blank photo. |
+| **In-overlay cast detail card** (`CastDetailView` in `PauseOverlay.kt`) | **Ported.** `PauseCastDetailView` (`PlayerStatusOverlay.swift:247`): selecting a cast chip opens the person's photo, name and role in place, with a Back button and Menu returning to the pause metadata view without leaving playback. |
+
+Unverified on hardware: Siri Remote focus transitions inside `PlayerPauseOverlay` on a physical Apple TV.
+
+Still open: media servers (Jellyfin, Emby, Plex and Silo), the accessibility audit, night mode,
+ambient mode, and the 428/403 User-Agent fallback for an addon-supplied browser agent.

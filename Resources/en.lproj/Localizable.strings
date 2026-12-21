@@ -1605,3 +1605,6 @@
 "settings.integrations.ratings_trakt_desc" = "Rate movies, shows and episodes.";
 "settings.integrations.ratings_simkl_desc" = "Rate movies and shows. Rating a title that isn't in your Simkl lists adds it to them.";
 "settings.integrations.ratings_mdblist_desc" = "Rate movies, shows and episodes.";
+"player.pause_cast" = "Cast";
+"player.pause_back_to_details" = "Back to details";
+"player.pause_as_character" = "as %@";
