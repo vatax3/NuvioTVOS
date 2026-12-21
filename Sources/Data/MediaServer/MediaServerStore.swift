@@ -14,17 +14,28 @@ final class MediaServerStore {
         let items: [MetaPreview]
     }
 
+    struct SyncState: Codable, Equatable, Sendable {
+        var syncedKeys: Set<String>? = nil
+        var pendingPush: Bool = false
+    }
+
     private(set) var connections: [ServerConnection] = []
     private(set) var homeShelves: [HomeShelf] = []
     private(set) var revision: Int = 0
+    /// Incremented only on local viewer edits (never when applying a remote pull), so `RootView`
+    /// triggers a push without creating a sync loop.
+    private(set) var localChangeVersion: Int = 0
+    private(set) var syncState = SyncState()
     private(set) var isRefreshingShelves = false
 
     @ObservationIgnored private let storage: JSONFileStore<[ServerConnection]>
+    @ObservationIgnored private let syncStorage: JSONFileStore<SyncState>
     @ObservationIgnored private let providers: [String: any MediaServerProvider]
     @ObservationIgnored private let log = Logger(subsystem: "com.nuvio.tvos", category: "MediaServer")
 
     init(
         storage: JSONFileStore<[ServerConnection]> = JSONFileStore(filename: "media-servers.json", durability: .critical),
+        syncStorage: JSONFileStore<SyncState> = JSONFileStore(filename: "media-servers-sync.json", durability: .critical),
         providers: [any MediaServerProvider] = [
             MediaBrowserProvider(flavor: .jellyfin),
             MediaBrowserProvider(flavor: .emby),
@@ -32,8 +43,10 @@ final class MediaServerStore {
         ]
     ) {
         self.storage = storage
+        self.syncStorage = syncStorage
         self.providers = Dictionary(uniqueKeysWithValues: providers.map { ($0.id, $0) })
         self.connections = storage.load() ?? []
+        self.syncState = syncStorage.load() ?? SyncState()
     }
 
     var enabledConnections: [ServerConnection] {
@@ -402,9 +415,7 @@ final class MediaServerStore {
         }
     }
 
-    func applySyncedServers(_ remote: [SyncedServer], syncedKeys: Set<String>?) {
-        let local = exportSyncedServers()
-        let merged = MediaServerSync.merge(local: local, remote: remote, syncedKeys: syncedKeys)
+    func applySyncResult(merged: [SyncedServer], remoteKeys: Set<String>) {
         var next: [ServerConnection] = []
         for server in merged {
             guard providers[server.providerId] != nil else { continue }
@@ -414,8 +425,20 @@ final class MediaServerStore {
             KeychainStore.setString(server.token, forKey: credRef)
             next.append(MediaServerSync.toConnection(server, id: id, credentialRef: credRef))
         }
+        // Clean up tokens for servers removed on another device.
+        let keptIds = Set(next.map(\.id))
+        for removed in connections where !keptIds.contains(removed.id) {
+            KeychainStore.removeValue(forKey: removed.credentialRef)
+        }
         connections = next
-        persist()
+        syncState = SyncState(syncedKeys: remoteKeys, pendingPush: false)
+        syncStorage.save(syncState)
+        persist(markLocalChange: false)
+    }
+
+    func markSyncPushed(syncedKeys: Set<String>) {
+        syncState = SyncState(syncedKeys: syncedKeys, pendingPush: false)
+        syncStorage.save(syncState)
     }
 
     // MARK: - Internals
@@ -427,8 +450,13 @@ final class MediaServerStore {
         return ServerSession(connection: conn, token: token)
     }
 
-    private func persist() {
+    private func persist(markLocalChange: Bool = true) {
         revision += 1
         storage.save(connections)
+        if markLocalChange {
+            syncState.pendingPush = true
+            syncStorage.save(syncState)
+            localChangeVersion += 1
+        }
     }
 }

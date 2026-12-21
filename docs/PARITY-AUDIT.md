@@ -2049,3 +2049,17 @@ Emby, and Plex servers on a physical Apple TV.
 Still open: Silo media server provider (and automatic Nuvio-account media-server sync), the
 accessibility audit, night mode, ambient mode, and the 428/403 User-Agent fallback for an
 addon-supplied browser agent.
+
+## Backlog: media server account sync (1.0.83)
+
+Ported from upstream `1.2.0-beta.9` (`MediaServerSyncService.kt`, `SupabaseMediaServers`). The
+marker in [UPSTREAM-PARITY.md](UPSTREAM-PARITY.md) stays at `1.2.0-beta.9`.
+
+| Upstream | Ours |
+|---|---|
+| **`sync_pull_media_servers` & `sync_push_media_servers`** (`MediaServerSyncService.kt`, `SupabaseModels.kt:245`) | **Ported.** `NuvioSyncService.syncMediaServers` (`NuvioSyncService.swift:410`) pulls `servers_json` per profile, pushes local additions/removals first when a baseline exists (`MediaServerStore.SyncState` persisted in `media-servers-sync.json`), merges via `MediaServerSync.merge`, and cleans up Keychain tokens for servers removed on another device. Triggered on account sync (`RootView.swift:199`, `AccountSettingsContent.swift:280`) and on local server edits (`RootView.swift:188`). |
+
+Unverified on hardware: live media-server pull/push against a signed-in Nuvio account shared with Android TV.
+
+Still open: Silo media server provider, the accessibility audit, night mode, ambient mode, and the
+428/403 User-Agent fallback for an addon-supplied browser agent.

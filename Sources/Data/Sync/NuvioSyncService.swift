@@ -63,7 +63,8 @@ final class NuvioSyncService {
         addons: AddonStore,
         plugins: PluginStore,
         profiles: ProfileStore,
-        settings: AppSettings
+        settings: AppSettings,
+        mediaServers: MediaServerStore? = nil
     ) {
         guard isEnabled, account.isSignedIn else { return }
         let startingProfile = profiles.activeProfile
@@ -73,7 +74,8 @@ final class NuvioSyncService {
                 pendingPass = { [weak self] in
                     self?.sync(
                         account: account, library: library, collections: collections,
-                        addons: addons, plugins: plugins, profiles: profiles, settings: settings
+                        addons: addons, plugins: plugins, profiles: profiles, settings: settings,
+                        mediaServers: mediaServers
                     )
                 }
             }
@@ -134,6 +136,11 @@ final class NuvioSyncService {
                     profileId: sharesPlugins ? 1 : profileId,
                     ownerId: account.syncOwnerId
                 )
+
+                if let mediaServers {
+                    status = .syncing("Media servers")
+                    try await syncMediaServers(mediaServers: mediaServers, profileId: profileId)
+                }
 
                 status = .syncing("Settings")
                 try await syncSettings(settings: settings, profileId: profileId)
@@ -391,6 +398,65 @@ final class NuvioSyncService {
         parameters["p_profile_id"] = .int(profileId)
         parameters["p_collections_json"] = payload
         try await NuvioBackend.shared.rpcVoid("sync_push_collections", parameters: parameters)
+    }
+
+    // MARK: Media servers (`MediaServerSyncService.kt`)
+
+    private struct RemoteMediaServersRow: Decodable {
+        let servers_json: [SyncedServer]?
+        let updated_at: String?
+    }
+
+    private func syncMediaServers(
+        mediaServers: MediaServerStore,
+        profileId: Int
+    ) async throws {
+        let local = mediaServers.exportSyncedServers()
+        let syncState = mediaServers.syncState
+
+        // Local edits (including removals) push before pulling when this device has already
+        // established a baseline, matching `MediaServerSyncService.sync`.
+        if syncState.syncedKeys != nil && syncState.pendingPush {
+            try await pushMediaServers(local, profileId: profileId)
+            mediaServers.markSyncPushed(syncedKeys: Set(local.map(\.key)))
+            return
+        }
+
+        let remoteRow = try await NuvioBackend.shared.rpc(
+            "sync_pull_media_servers",
+            parameters: ["p_profile_id": .int(profileId)],
+            as: [Failable<RemoteMediaServersRow>].self
+        ).compactMap(\.value).first
+
+        guard let remote = remoteRow?.servers_json else {
+            if !local.isEmpty || syncState.pendingPush {
+                try await pushMediaServers(local, profileId: profileId)
+                mediaServers.markSyncPushed(syncedKeys: Set(local.map(\.key)))
+            }
+            return
+        }
+
+        let merged = MediaServerSync.merge(
+            local: local,
+            remote: remote,
+            syncedKeys: syncState.syncedKeys
+        )
+        let remoteKeys = Set(remote.map(\.key))
+        mediaServers.applySyncResult(merged: merged, remoteKeys: remoteKeys)
+
+        if merged.contains(where: { !remoteKeys.contains($0.key) }) {
+            let updated = mediaServers.exportSyncedServers()
+            try await pushMediaServers(updated, profileId: profileId)
+            mediaServers.markSyncPushed(syncedKeys: Set(updated.map(\.key)))
+        }
+    }
+
+    private func pushMediaServers(_ servers: [SyncedServer], profileId: Int) async throws {
+        guard let payload = AnyJSONValue.encoding(servers) else { return }
+        var parameters = originParameters
+        parameters["p_profile_id"] = .int(profileId)
+        parameters["p_servers"] = payload
+        try await NuvioBackend.shared.rpcVoid("sync_push_media_servers", parameters: parameters)
     }
 
     // MARK: Profiles

@@ -13,6 +13,7 @@ struct RootView: View {
     @Environment(NuvioAccountStore.self) private var account
     @Environment(NuvioSyncService.self) private var sync
     @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(MediaServerStore.self) private var mediaServers
     @Environment(SimklRewatchConsent.self) private var rewatchConsent
     @Environment(SelectHoldReporter.self) private var selectHolds
     @Environment(PartyStore.self) private var party
@@ -182,6 +183,9 @@ struct RootView: View {
         .onChange(of: rewatchConsent.question) { _, question in
             if question != nil { rewatchConsent.markShown() }
         }
+        .onChange(of: mediaServers.localChangeVersion) { _, _ in
+            syncAccount()
+        }
         .onOpenURL { url in
             guard let deepLink = DeepLink.parse(url) else { return }
             router.open(deepLink)
@@ -197,7 +201,8 @@ struct RootView: View {
             addons: addons,
             plugins: plugins,
             profiles: profiles,
-            settings: settings
+            settings: settings,
+            mediaServers: mediaServers
         )
     }
 

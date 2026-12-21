@@ -110,4 +110,22 @@ final class MediaServerTests: XCTestCase {
         XCTAssertEqual(headers["X-Plex-Product"], "Nuvio")
         XCTAssertEqual(headers["X-Plex-Token"], "px-tok")
     }
+
+    func testSyncedServerDeletionWinsWhenPreviouslySynced() {
+        let existing = SyncedServer(
+            id: "id-1", providerId: "jellyfin", name: "Home", address: "http://10.0.0.2:8096",
+            remoteServerId: "srv-1", remoteUserId: "usr-1", userName: "alice", token: "tok"
+        )
+        let added = SyncedServer(
+            id: "id-2", providerId: "plex", name: "Plex", address: "https://plex.example.com",
+            remoteServerId: "srv-2", remoteUserId: "usr-2", userName: "bob", token: "tok2"
+        )
+        // `existing` was previously synced and removed on the remote side -> dropped; `added` was never synced -> kept.
+        let merged = MediaServerSync.merge(
+            local: [existing, added],
+            remote: [],
+            syncedKeys: [existing.key]
+        )
+        XCTAssertEqual(merged.map(\.id), ["id-2"])
+    }
 }

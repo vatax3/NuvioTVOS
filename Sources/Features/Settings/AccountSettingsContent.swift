@@ -12,6 +12,7 @@ struct AccountSettingsContent: View {
     @Environment(PluginStore.self) private var plugins
     @Environment(ProfileStore.self) private var profiles
     @Environment(AppSettings.self) private var settings
+    @Environment(MediaServerStore.self) private var mediaServers
 
     @State private var serverAddress = ""
     @State private var backendUrl = ""
@@ -283,7 +284,8 @@ struct AccountSettingsContent: View {
             addons: addons,
             plugins: plugins,
             profiles: profiles,
-            settings: settings
+            settings: settings,
+            mediaServers: mediaServers
         )
     }
 }
@@ -302,6 +304,7 @@ struct DeviceLinkingCard: View {
     @Environment(PluginStore.self) private var plugins
     @Environment(ProfileStore.self) private var profiles
     @Environment(AppSettings.self) private var settings
+    @Environment(MediaServerStore.self) private var mediaServers
 
     @State private var linking = DeviceLinkingStore()
     @State private var mode: Mode = .none
