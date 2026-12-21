@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.85",
+          "buildVersion": "87",
+          "date": "2026-12-21",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Changed\n- **Settings rail order**: Reordered the Settings sidebar to match the Android TV app (`Playback` before `Integrations`, `Tracking` before `Advanced`).\n- **Details hero action row**: Made secondary action buttons (Shuffle, Watched, Rate, Comments, Trailer) compact icon pills — with Rate expanding to show the numeric score once rated — so the full row fits cleanly without overflowing while keeping VoiceOver labels.\n\n### Fixed\n- **Details localisation**: Localised the remaining hardcoded English labels on the Details screen (`Networks`, `Studios`, `Comments`, `Trailer`, `Episodes`, `Cast`, and season count).",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.85/Nuvio-1.0.85-tvOS-unsigned.ipa",
+          "size": 42483437,
+          "minOSVersion": "18.0",
+          "sha256": "7c31fd320ac1e3532613e18bda86bf1f71652bfe2c425493c589ef56c3d86fee"
+        },
+        {
           "version": "1.0.84",
           "buildVersion": "86",
           "date": "2026-12-21",
@@ -766,11 +776,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.84",
+      "version": "1.0.85",
       "versionDate": "2026-12-21",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **Silo media server support**: Connect Silo (`/api/v2`) servers under Settings → Media servers using either an 8-digit device approval code or username and password, with Silo profile selection and PIN verification. Silo libraries appear on Home, in Search, and as matched stream sources, with direct playback, sidecar subtitles, playback progress reporting, and Nuvio account sync.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.84/Nuvio-1.0.84-tvOS-unsigned.ipa",
-      "size": 42479409,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Changed\n- **Settings rail order**: Reordered the Settings sidebar to match the Android TV app (`Playback` before `Integrations`, `Tracking` before `Advanced`).\n- **Details hero action row**: Made secondary action buttons (Shuffle, Watched, Rate, Comments, Trailer) compact icon pills — with Rate expanding to show the numeric score once rated — so the full row fits cleanly without overflowing while keeping VoiceOver labels.\n\n### Fixed\n- **Details localisation**: Localised the remaining hardcoded English labels on the Details screen (`Networks`, `Studios`, `Comments`, `Trailer`, `Episodes`, `Cast`, and season count).",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.85/Nuvio-1.0.85-tvOS-unsigned.ipa",
+      "size": 42483437,
       "minOSVersion": "18.0"
     }
   ],
