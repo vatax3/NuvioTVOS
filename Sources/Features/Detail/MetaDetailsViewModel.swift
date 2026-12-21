@@ -150,10 +150,28 @@ final class MetaDetailsViewModel {
         return watchable.first { !isWatched($0) } ?? watchable.first
     }
 
-    func load(request: DetailRequest, addonStore: AddonStore, settings: AppSettings) async {
+    func load(
+        request: DetailRequest,
+        addonStore: AddonStore,
+        settings: AppSettings,
+        mediaServers: MediaServerStore? = nil
+    ) async {
         isLoading = true
         error = nil
         defer { isLoading = false }
+
+        // Personal media server items (`srv1:<connectionId>:<itemId>`).
+        if ServerItemRef.isServerId(request.itemId), let mediaServers {
+            do {
+                let details = try await mediaServers.details(for: request.itemId)
+                meta = details.meta
+                selectedSeason = details.meta.seasons.first ?? 1
+                return
+            } catch {
+                self.error = error.localizedDescription
+                return
+            }
+        }
 
         // Rows sourced from TMDB (recommendations, cast credits, network browse) carry a
         // `tmdb:<id>` id, which no Stremio addon can answer. Trade it for the IMDb id first.

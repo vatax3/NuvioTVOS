@@ -11,6 +11,7 @@ struct MetaDetailsView: View {
     @Environment(PluginStore.self) private var plugins
     @Environment(EpisodeShuffleStore.self) private var shuffle
     @Environment(ViewerRatingsStore.self) private var viewerRatings
+    @Environment(MediaServerStore.self) private var mediaServers
 
     let request: DetailRequest
 
@@ -57,7 +58,7 @@ struct MetaDetailsView: View {
                     content(meta: meta, size: proxy.size)
                 } else {
                     ErrorStateView(message: model.error ?? L10n.text("detail.unknown_error", fallback: "Unknown error")) {
-                        Task { await model.load(request: request, addonStore: addons, settings: settings) }
+                        Task { await model.load(request: request, addonStore: addons, settings: settings, mediaServers: mediaServers) }
                     }
                 }
             }
@@ -72,7 +73,7 @@ struct MetaDetailsView: View {
         }
         .task {
             shuffle.beginVisit(contentId: request.id)
-            await model.load(request: request, addonStore: addons, settings: settings)
+            await model.load(request: request, addonStore: addons, settings: settings, mediaServers: mediaServers)
         }
         .task(id: settings.effectiveRatingSource) {
             await viewerRatings.ensureLoaded(settings: settings)
@@ -430,9 +431,11 @@ struct MetaDetailsView: View {
 
     private func canPlay(_ meta: Meta) -> Bool {
         let target = playTarget(meta)
+        let videoId = target?.id ?? meta.id
+        if mediaServers.canServe(videoId: videoId) { return true }
         return availability.canStream(
             type: meta.apiType,
-            videoId: target?.id ?? meta.id,
+            videoId: videoId,
             video: target
         )
     }

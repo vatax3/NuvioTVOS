@@ -2025,3 +2025,27 @@ Unverified on hardware: Siri Remote focus transitions inside `PlayerPauseOverlay
 
 Still open: media servers (Jellyfin, Emby, Plex and Silo), the accessibility audit, night mode,
 ambient mode, and the 428/403 User-Agent fallback for an addon-supplied browser agent.
+
+## Backlog: media servers — Jellyfin, Emby and Plex (1.0.82)
+
+Ported from upstream `1.2.0-beta.9` (`ServerModels.kt`, `ServerProvider.kt`, `ServerSync.kt`,
+`MediaBrowserClient.kt`, `MediaBrowserProvider.kt`, `JellyfinProvider.kt`, `EmbyProvider.kt`,
+`PlexAccountClient.kt`, `PlexClient.kt`, `PlexProvider.kt`, `MediaServersSettingsScreen.kt`,
+`MediaServerSettingsScreen.kt`, `PlexSignInDialog.kt`). The marker in
+[UPSTREAM-PARITY.md](UPSTREAM-PARITY.md) stays at `1.2.0-beta.9`.
+
+| Upstream | Ours |
+|---|---|
+| **Media server core, `srv1:` item ids, media facts & sync wire shapes** (`ServerModels.kt`, `ServerProvider.kt`, `ServerSync.kt`) | **Ported.** `MediaServerModels.swift` (`ServerItemRef`, `ServerMediaFacts`, `SyncedServer`, `MediaServerSync.merge`), `MediaServerProvider.swift`, and profile-scoped `MediaServerStore.swift` (durable JSON + Keychain token storage, pinned by `MediaServerTests.swift`). |
+| **Jellyfin & Emby** (`MediaBrowserClient.kt`, `MediaBrowserProvider.kt`, `JellyfinProvider.kt`, `EmbyProvider.kt`) | **Ported.** `MediaBrowserProvider.swift`: address normalisation, username/password auth, libraries, catalog pages, search, series episodes & cast, PlaybackInfo direct streams + VTT subtitles, `/Sessions/Playing*` progress reporting, and played state writes. |
+| **Plex** (`PlexAccountClient.kt`, `PlexClient.kt`, `PlexProvider.kt`, `PlexSignInDialog.kt`) | **Ported.** `PlexProvider.swift`: `plex.tv/link` PIN code sign-in, parallel server discovery with Local/Remote/Relay probing and local IP fallback for DNS rebinding, libraries, metadata/episodes, direct play + external subtitles, `/:/timeline` progress reporting, and scrobble/unscrobble. |
+| **Home shelves, Search, Details, Streams matching & Player reporting** | **Ported.** Selected libraries appear on Home (`HomeView.swift:415`), Search queries enabled servers (`SearchView.swift:97`), `srv1:` details resolve directly (`MetaDetailsViewModel.swift:163`), `StreamsView` serves both native `srv1:` items and external-ID/title matches for Stremio titles (`StreamsView.swift:200`, `:1274`), and `PlayerView` reports start/progress/stop (`PlayerView.swift:1798`). |
+| **Media Servers Settings UI** (`MediaServersSettingsScreen.kt`, `MediaServerSettingsScreen.kt`) | **Ported.** `MediaServersSettingsContent.swift` under Settings → Media servers (`SettingsView.swift:171`): Jellyfin/Emby sign-in sheet, Plex PIN sign-in & server picker, per-server enable/library/metadata/watch-state management. |
+| **Silo provider & background Supabase RPC sync loop** (`Silo*`, `MediaServerSyncService.kt`) | **Still open.** `SyncedServer` merge/wire helpers are in place; wiring the automatic `sync_pull/push_media_servers` background loop and the Silo provider remain open. |
+
+Unverified on hardware: live sign-in, direct playback, and progress reporting against Jellyfin,
+Emby, and Plex servers on a physical Apple TV.
+
+Still open: Silo media server provider (and automatic Nuvio-account media-server sync), the
+accessibility audit, night mode, ambient mode, and the 428/403 User-Agent fallback for an
+addon-supplied browser agent.

@@ -144,6 +144,11 @@ struct PlaybackRequest: Hashable, Identifiable {
     var sourceAddonLogo: String? = nil
     var sourceDescription: String? = nil
     var sourceHints: [String] = []
+    /// Live media-server session (Jellyfin, Emby, Plex) for playback progress reporting.
+    var serverTarget: ServerPlaybackTarget? = nil
+    var serverMediaSourceId: String? = nil
+    var serverPlaySessionId: String? = nil
+    var serverDurationMs: Int64? = nil
     /// The stable stream identity is retained independently from its display name.  Several
     /// providers publish identically named releases; matching a current source by label makes
     /// the wrong row look selected and can focus the wrong replacement stream.

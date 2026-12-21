@@ -129,6 +129,7 @@ final class StreamsViewModel {
         request: StreamRequest,
         addonStore: AddonStore,
         settings: AppSettings,
+        mediaServers: MediaServerStore? = nil,
         forceRefresh: Bool = false,
         autoPlayWindow: Duration? = nil,
         hardTimeout: Duration? = nil,
@@ -193,6 +194,29 @@ final class StreamsViewModel {
         }
         queriedAddonCount = providers.count
         let scrapers = pluginScrapers.filter { $0.supports(type: request.contentType) }
+        // Personal media servers (Jellyfin, Emby, Plex): loaded first so direct local streams
+        // appear immediately, and also works when the request is a native `srv1:` item with no
+        // Stremio stream addons installed.
+        if let mediaServers, mediaServers.hasEnabledServer {
+            let serverStreams = await mediaServers.streams(
+                type: request.contentType,
+                videoId: request.videoId,
+                contentId: request.contentId,
+                title: request.title,
+                year: request.year.flatMap { Int($0.prefix(4)) },
+                imdbId: request.imdbId,
+                season: request.season,
+                episode: request.episode
+            )
+            if !serverStreams.isEmpty, generation == loadGeneration, !Task.isCancelled {
+                let grouped = Dictionary(grouping: serverStreams, by: { (s: Stream) in s.addonName })
+                for (name, items) in grouped.sorted(by: { $0.key < $1.key }) {
+                    absorb(section: name, logo: nil, streams: items)
+                }
+                onEvent(.arrival)
+            }
+            if ServerItemRef.isServerId(request.videoId) { return }
+        }
         // `updateSourceChipsForFetchStart`: addons, then plugin sections under the name they
         // will list with.
         sourceChips = SourceChips.fetchStart(
@@ -589,6 +613,7 @@ struct StreamsView: View {
     @Environment(SimklAccountStore.self) private var simklAccount
     @Environment(SimklRewatchConsent.self) private var rewatchConsent
     @Environment(PluginStore.self) private var plugins
+    @Environment(MediaServerStore.self) private var mediaServers
     @Environment(AppSettings.self) private var settings
     @Environment(Router.self) private var router
     @Environment(PartyStore.self) private var party
@@ -1093,6 +1118,7 @@ struct StreamsView: View {
             request: request,
             addonStore: addons,
             settings: settings,
+            mediaServers: mediaServers,
             forceRefresh: forceRefresh,
             autoPlayWindow: bounded ? window : nil,
             hardTimeout: autoPlayFlowActive ? window + StreamAutoPlayPolicy.hardTimeout : nil,
@@ -1246,6 +1272,50 @@ struct StreamsView: View {
             return
         }
         if stream.isWebOnly { return }
+        // Personal media server stream (`srv1:`): resolve the live direct-play session and open
+        // the player with its stream URL, headers, and server-provided subtitles.
+        if let target = stream.serverTarget {
+            await askAboutRewatchIfNeeded()
+            do {
+                let session = try await mediaServers.preparePlayback(target: target)
+                let playback = PlaybackRequest(
+                    streamURL: session.url,
+                    title: request.title,
+                    subtitleLine: [request.episodeLabel, request.episodeName]
+                        .compactMap { $0 }.joined(separator: " · ").nilIfBlank,
+                    streamName: stream.name ?? stream.title,
+                    filename: stream.behaviorHints?.filename?.nilIfBlank
+                        ?? NextEpisodeSourceMatch.filenameFromURL(session.url),
+                    headers: session.headers,
+                    contentId: request.contentId,
+                    contentType: request.contentType,
+                    videoId: request.videoId,
+                    season: request.season,
+                    episode: request.episode,
+                    poster: request.poster,
+                    backdrop: request.backdrop,
+                    logo: request.logo,
+                    startFromBeginning: false,
+                    preview: library.cachedPreview(
+                        contentType: request.contentType, contentId: request.contentId
+                    ),
+                    nextUp: nextUpRequest,
+                    imdbId: request.imdbId,
+                    subtitles: session.subtitles,
+                    sourceRequest: request,
+                    sourceAddonName: stream.addonName,
+                    sourceDescription: stream.description,
+                    serverTarget: session.target,
+                    serverMediaSourceId: session.mediaSourceId,
+                    serverPlaySessionId: session.playSessionId,
+                    serverDurationMs: session.durationMs
+                )
+                router.play(playback)
+            } catch {
+                // Leave the viewer on the stream list if the server is unreachable.
+            }
+            return
+        }
         // Before anything loads, so the video cannot start while the viewer decides.
         await askAboutRewatchIfNeeded()
         // An auto-selected stream whose debrid result cannot be resolved falls back to the next

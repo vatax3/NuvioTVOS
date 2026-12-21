@@ -167,7 +167,7 @@ struct SettingsView: View {
         // Layout, Content & Discovery, Integrations, Playback, Advanced, Tracking, About.
         // Experience mode is not a rail entry there either — it lives inside Advanced.
         case account, profiles, watchParty, appearance, layout, contentDiscovery, integrations,
-             playback, advanced, tracking, about
+             mediaServers, playback, advanced, tracking, about
         var id: String { rawValue }
 
         var title: String {
@@ -179,6 +179,7 @@ struct SettingsView: View {
             case .layout: return L10n.text("settings.layout")
             case .contentDiscovery: return L10n.text("settings.content_discovery")
             case .integrations: return L10n.text("settings.integrations")
+            case .mediaServers: return L10n.text("settings.media_servers", fallback: "Media servers")
             case .playback: return L10n.text("settings.playback")
             case .advanced: return L10n.text("settings.advanced")
             case .tracking: return L10n.text("settings.tracking")
@@ -195,6 +196,7 @@ struct SettingsView: View {
             case .layout: return "rectangle.3.group.fill"
             case .contentDiscovery: return "square.grid.2x2.fill"
             case .integrations: return "link"
+            case .mediaServers: return "server.rack"
             case .playback: return "play.rectangle.fill"
             case .advanced: return "slider.horizontal.3"
             case .tracking: return "chart.line.uptrend.xyaxis"
@@ -222,7 +224,7 @@ struct SettingsView: View {
         /// its own restriction, or reconfigure sources for the whole household.
         var isBlockedWhenRestricted: Bool {
             switch self {
-            case .contentDiscovery, .playback, .integrations, .advanced, .profiles, .account,
+            case .contentDiscovery, .playback, .integrations, .mediaServers, .advanced, .profiles, .account,
                  .watchParty:
                 return true
             default:
@@ -323,6 +325,7 @@ struct SettingsView: View {
         case .layout: LayoutSettingsContent()
         case .contentDiscovery: ContentDiscoverySettingsContent()
         case .integrations: IntegrationsHubContent()
+        case .mediaServers: MediaServersSettingsContent()
         case .playback:
             if settings.app.showsAdvancedSettings {
                 PlaybackSettingsContent()

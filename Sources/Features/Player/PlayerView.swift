@@ -20,6 +20,7 @@ struct PlayerView: View {
     @Environment(AddonStore.self) private var addons
     @Environment(PluginStore.self) private var plugins
     @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(MediaServerStore.self) private var mediaServers
     @Environment(SimklRewatchConsent.self) private var rewatchConsent
 
     /// End-of-film recommendations. Fetched once, a few percent before they are due, and
@@ -33,6 +34,8 @@ struct PlayerView: View {
 
     @State private var didScrobbleStart = false
     @State private var lastScrobbleProgress: Double = 0
+    @State private var didReportMediaServerStart = false
+    @State private var lastMediaServerReport: Date = .distantPast
     @State private var simklSessionActive = false
     /// Whether this playback sent Simkl a start, and where it began: what decides whether its stop
     /// may open a rewatch (`SimklRewatchPolicy.playbackHadSession`).
@@ -397,6 +400,7 @@ struct PlayerView: View {
                     scrobble(position: position, duration: duration)
                     simklScrobble(position: position, duration: duration)
                     mdbListScrobble(position: position, duration: duration)
+                    reportMediaServerProgress(position: position, isPaused: isPaused)
                     prefetchNextEpisodeIfDue(position: position, duration: duration)
                     advanceIfDue(position: position, duration: duration)
                     offerRecommendationsIfDue(position: position, duration: duration)
@@ -499,6 +503,7 @@ struct PlayerView: View {
                     scrobble(position: position, duration: duration)
                     simklScrobble(position: position, duration: duration)
                     mdbListScrobble(position: position, duration: duration)
+                    reportMediaServerProgress(position: position, isPaused: isPaused)
                     prefetchNextEpisodeIfDue(position: position, duration: duration)
                     advanceIfDue(position: position, duration: duration)
                     offerRecommendationsIfDue(position: position, duration: duration)
@@ -580,6 +585,7 @@ struct PlayerView: View {
                     scrobble(position: position, duration: duration)
                     simklScrobble(position: position, duration: duration)
                     mdbListScrobble(position: position, duration: duration)
+                    reportMediaServerProgress(position: position, isPaused: isPaused)
                     prefetchNextEpisodeIfDue(position: position, duration: duration)
                     advanceIfDue(position: position, duration: duration)
                     offerRecommendationsIfDue(position: position, duration: duration)
@@ -1801,6 +1807,39 @@ struct PlayerView: View {
         return (tracking.traktClientId, tracking.traktAccessToken)
     }
 
+    private func reportMediaServerProgress(position: Double, isPaused: Bool) {
+        guard let target = request.serverTarget, let sourceId = request.serverMediaSourceId else { return }
+        let now = Date()
+        let eventType: ServerPlaybackEventType
+        if !didReportMediaServerStart {
+            didReportMediaServerStart = true
+            lastMediaServerReport = now
+            eventType = .start
+        } else if now.timeIntervalSince(lastMediaServerReport) >= 15 {
+            lastMediaServerReport = now
+            eventType = .progress
+        } else {
+            return
+        }
+        let session = ServerPlaybackSession(
+            target: target,
+            mediaSourceId: sourceId,
+            url: request.streamURL,
+            headers: request.headers,
+            subtitles: [],
+            playSessionId: request.serverPlaySessionId,
+            playMethod: .directPlay,
+            durationMs: request.serverDurationMs
+        )
+        let posMs = Int64(max(0, position) * 1000)
+        Task {
+            await mediaServers.reportPlayback(
+                session,
+                event: ServerPlaybackEvent(type: eventType, positionMs: posMs, isPaused: isPaused)
+            )
+        }
+    }
+
     private func scrobble(position: Double, duration: Double) {
         guard !didSendTrackingStop, !isLivePlayback, let credentials = traktCredentials,
               let imdbId = request.imdbId, duration > 0 else { return }
@@ -1856,6 +1895,25 @@ struct PlayerView: View {
         guard didScrobbleStart || simklSessionActive || mdbListSessionActive || percent >= 80
         else { return }
         didSendTrackingStop = true
+        if let target = request.serverTarget, let sourceId = request.serverMediaSourceId {
+            let session = ServerPlaybackSession(
+                target: target,
+                mediaSourceId: sourceId,
+                url: request.streamURL,
+                headers: request.headers,
+                subtitles: [],
+                playSessionId: request.serverPlaySessionId,
+                playMethod: .directPlay,
+                durationMs: request.serverDurationMs
+            )
+            let posMs = Int64(max(0, playbackPosition) * 1000)
+            Task {
+                await mediaServers.reportPlayback(
+                    session,
+                    event: ServerPlaybackEvent(type: .stop, positionMs: posMs, isPaused: true)
+                )
+            }
+        }
         if let credentials = traktCredentials, let imdbId = request.imdbId {
             Task {
                 let numbers = await traktNumbers(imdbId: imdbId, credentials: credentials)

@@ -45,7 +45,7 @@ final class SearchViewModel {
     }
 
     /// Debounced so each remote keystroke does not fan out to every addon.
-    func scheduleSearch(addonStore: AddonStore) {
+    func scheduleSearch(addonStore: AddonStore, mediaServers: MediaServerStore? = nil) {
         searchTask?.cancel()
         searchGeneration += 1
         let generation = searchGeneration
@@ -59,19 +59,25 @@ final class SearchViewModel {
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
-            await search(addonStore: addonStore, term: trimmed, generation: generation)
+            await search(addonStore: addonStore, mediaServers: mediaServers, term: trimmed, generation: generation)
         }
     }
 
-    func search(addonStore: AddonStore, term: String) async {
+    func search(addonStore: AddonStore, mediaServers: MediaServerStore? = nil, term: String) async {
         searchTask?.cancel()
         searchGeneration += 1
-        await search(addonStore: addonStore, term: term, generation: searchGeneration)
+        await search(addonStore: addonStore, mediaServers: mediaServers, term: term, generation: searchGeneration)
     }
 
-    private func search(addonStore: AddonStore, term: String, generation: Int) async {
+    private func search(
+        addonStore: AddonStore,
+        mediaServers: MediaServerStore?,
+        term: String,
+        generation: Int
+    ) async {
         let catalogs = addonStore.searchableCatalogs()
-        guard !catalogs.isEmpty else {
+        let hasServers = mediaServers?.hasEnabledServer == true
+        guard !catalogs.isEmpty || hasServers else {
             if generation == searchGeneration {
                 results = []
                 hasSearched = true
@@ -88,6 +94,20 @@ final class SearchViewModel {
         }
 
         var collected: [SearchSection] = []
+        if let mediaServers, hasServers {
+            let serverItems = await mediaServers.search(query: term)
+            if !serverItems.isEmpty, !Task.isCancelled, generation == searchGeneration {
+                collected.append(SearchSection(
+                    addonName: L10n.text("settings.media_servers", fallback: "Media servers"),
+                    catalogName: L10n.text("settings.media_servers", fallback: "Media servers"),
+                    items: serverItems,
+                    addonBaseUrl: "mediaserver://",
+                    catalogId: "mediaserver-search",
+                    contentType: "mixed"
+                ))
+                results = collected
+            }
+        }
         await withTaskGroup(of: SearchSection?.self) { group in
             for entry in catalogs {
                 group.addTask { [client] in
@@ -145,9 +165,9 @@ final class SearchViewModel {
         return recentSearches.filter { $0.localizedCaseInsensitiveContains(term) }
     }
 
-    func useSuggestion(_ value: String, addonStore: AddonStore) {
+    func useSuggestion(_ value: String, addonStore: AddonStore, mediaServers: MediaServerStore? = nil) {
         query = value
-        scheduleSearch(addonStore: addonStore)
+        scheduleSearch(addonStore: addonStore, mediaServers: mediaServers)
     }
 
     func clearHistory() {
@@ -184,6 +204,7 @@ enum SearchHistoryStore {
 struct SearchView: View {
     @Environment(\.nuvioColors) private var colors
     @Environment(AddonStore.self) private var addons
+    @Environment(MediaServerStore.self) private var mediaServers
     @Environment(AppSettings.self) private var settings
     @Environment(Router.self) private var router
 
@@ -221,7 +242,7 @@ struct SearchView: View {
                     .padding(.horizontal, NuvioTheme.components.row.horizontalPadding)
                     .focused($focusedTop, equals: .field)
                     .onChange(of: model.query) { _, _ in
-                        model.scheduleSearch(addonStore: addons)
+                        model.scheduleSearch(addonStore: addons, mediaServers: mediaServers)
                     }
 
                 if !model.suggestions.isEmpty {
@@ -244,7 +265,7 @@ struct SearchView: View {
                 NuvioChip(
                     label: suggestion,
                     isSelected: false,
-                    action: { model.useSuggestion(suggestion, addonStore: addons) }
+                    action: { model.useSuggestion(suggestion, addonStore: addons, mediaServers: mediaServers) }
                 )
             }
             if model.query.isEmpty {

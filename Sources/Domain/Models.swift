@@ -692,6 +692,8 @@ struct Stream: Codable, Hashable, Identifiable, Sendable {
     /// (`group_streams_by_repository`). `addonName` is then the repository, and this is what
     /// the provider heading above the row names.
     var pluginSourceName: String?
+    /// Personal media server playback target (`srv1:`) when this stream came from Jellyfin, Emby, or Plex.
+    var serverTarget: ServerPlaybackTarget? = nil
 
     var id: String { stableKey }
 

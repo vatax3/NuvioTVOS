@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(Router.self) private var router
     @Environment(RemoteProgressService.self) private var remoteProgress
     @Environment(SimklAccountStore.self) private var simklAccount
+    @Environment(MediaServerStore.self) private var mediaServers
     @Environment(CalendarStore.self) private var calendar
     @Environment(NuvioAccountStore.self) private var account
     @Environment(ProfileStore.self) private var profiles
@@ -43,6 +44,9 @@ struct HomeView: View {
         // TMDB's fields for the title on the hero, when TMDB is on for this layout.
         .task(id: model.heroEnrichmentKey(settings: settings) ?? "off") {
             await model.enrichHero(settings: settings)
+        }
+        .task(id: mediaServers.revision) {
+            await mediaServers.refreshHomeShelves()
         }
         // Continue Watching from a tracking account rather than the Nuvio account, when that is
         // what the viewer asked for and it is connected. A no-op otherwise.
@@ -148,6 +152,7 @@ struct HomeRailList: View {
     @Environment(LibraryStore.self) private var library
     @Environment(CalendarStore.self) private var calendar
     @Environment(SimklAccountStore.self) private var simkl
+    @Environment(MediaServerStore.self) private var mediaServers
     @Environment(CollectionStore.self) private var collections
     @Environment(AddonStore.self) private var addons
     @Environment(AppSettings.self) private var settings
@@ -407,6 +412,20 @@ struct HomeRailList: View {
                         focusScope: collection.homeRowKey
                     )
                 }
+            }
+
+            ForEach(mediaServers.homeShelves) { shelf in
+                CatalogRowView(
+                    title: shelf.title,
+                    subtitle: shelf.subtitle,
+                    items: shelf.items,
+                    showsSeeAll: false,
+                    backdropExpandEnabled: allowsBackdropExpand,
+                    onFocusItem: { model.focusedItem = $0 },
+                    onSelect: { router.openDetail($0) },
+                    cardFocus: $focusedCardKey,
+                    focusScope: "mediaserver:\(shelf.id)"
+                )
             }
         }
         // The catalog rails. The two above override this for their own screens; an environment
