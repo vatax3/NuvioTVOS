@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.80",
+          "buildVersion": "82",
+          "date": "2026-12-21",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **Viewer ratings**: Rate movies, shows, and episodes on a 1–10 half-star scale directly from the Details screen and the episode options menu, synced with Trakt, Simkl (movies and shows), or MDBList.\n- **Ratings source setting**: Choose which connected tracking account reads and saves ratings under Settings → Integrations → Sources, or leave it Off to hide the Rate button. The choice syncs with the Android TV app through the shared profile settings blob.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.80/Nuvio-1.0.80-tvOS-unsigned.ipa",
+          "size": 42141812,
+          "minOSVersion": "18.0",
+          "sha256": "80a2a33176567206a02fc4cb1e05d77bbc8326b09257f485815744c3f6d2dbe4"
+        },
+        {
           "version": "1.0.79",
           "buildVersion": "81",
           "date": "2026-12-21",
@@ -716,11 +726,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.79",
+      "version": "1.0.80",
       "versionDate": "2026-12-21",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Fixed\n\n- **Home catalogs that need a genre.** A catalog that requires a genre is now requested with the default its addon declares, on every page of the row and in See All. Before, the row used the first genre listed, and its second page and See All showed the addon's unfiltered catalog. A catalog that requires a genre and declares no default is no longer placed on Home, as in Stremio and the Android TV app. It remains available in Discover, where a genre can be picked.\n- **Search-only catalogs on Home.** Catalogs that only answer a search are no longer requested on Home, where they showed a loading row and then disappeared.\n- **Watched status when leaving the app during the credits.** Leaving the app with a title at 80% or more now reports it as finished to Trakt, Simkl and MDBList right away. Before, the report waited for the player to close, and it was lost if the system closed the app in the meantime.\n- **Plugin repositories that were switched off.** When every scraper in a plugin repository has been switched off, scrapers the repository adds later now arrive switched off too.\n\n### Changed\n\n- **MDBList scrobbling** uses MDBList's current scrobble endpoints, where pausing never counts as a watch, and identifies the app to MDBList.\n- **Opening a title** no longer flashes the loading screen when the details are already cached. The loading screen fades in only after a short delay.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.79/Nuvio-1.0.79-tvOS-unsigned.ipa",
-      "size": 42064156,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **Viewer ratings**: Rate movies, shows, and episodes on a 1–10 half-star scale directly from the Details screen and the episode options menu, synced with Trakt, Simkl (movies and shows), or MDBList.\n- **Ratings source setting**: Choose which connected tracking account reads and saves ratings under Settings → Integrations → Sources, or leave it Off to hide the Rate button. The choice syncs with the Android TV app through the shared profile settings blob.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.80/Nuvio-1.0.80-tvOS-unsigned.ipa",
+      "size": 42141812,
       "minOSVersion": "18.0"
     }
   ],
