@@ -328,5 +328,6 @@ struct NuvioChip: View {
                 .frame(height: NuvioTheme.components.chipHeight * 1.4)
         }
         .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary, selected: isSelected))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

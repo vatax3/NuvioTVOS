@@ -198,6 +198,9 @@ final class StreamsViewModel {
         // appear immediately, and also works when the request is a native `srv1:` item with no
         // Stremio stream addons installed.
         if let mediaServers, mediaServers.hasEnabledServer {
+            let serverTemplates = settings.debrid.formatServerResults
+                ? settings.debrid.streamTemplates.resolved
+                : nil
             let serverStreams = await mediaServers.streams(
                 type: request.contentType,
                 videoId: request.videoId,
@@ -206,7 +209,8 @@ final class StreamsViewModel {
                 year: request.year.flatMap { Int($0.prefix(4)) },
                 imdbId: request.imdbId,
                 season: request.season,
-                episode: request.episode
+                episode: request.episode,
+                debridTemplates: serverTemplates
             )
             if !serverStreams.isEmpty, generation == loadGeneration, !Task.isCancelled {
                 let grouped = Dictionary(grouping: serverStreams, by: { (s: Stream) in s.addonName })
@@ -1677,8 +1681,22 @@ private struct StreamRow: View {
             guard isPlayable else { return }
             action()
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(rowAccessibilityLabel)
         .accessibilityAddTraits(.isButton)
         .opacity(isPlayable ? 1 : NuvioTheme.effects.disabledAlpha)
+    }
+
+    private var rowAccessibilityLabel: String {
+        var parts: [String] = [formatted?.name.nilIfBlank ?? stream.displayName]
+        if let size = sizeLabel { parts.append(size) }
+        if let detail = formatted?.description.nilIfBlank ?? stream.displayDescription?.nilIfBlank {
+            parts.append(detail.replacingOccurrences(of: "\n", with: ", "))
+        }
+        if let provider = cache?.provider.displayName {
+            parts.append(provider)
+        }
+        return parts.joined(separator: ", ")
     }
 
     // MARK: Size, filename, badges

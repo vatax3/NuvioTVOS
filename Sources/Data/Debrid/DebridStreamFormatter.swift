@@ -77,6 +77,94 @@ enum DebridStreamFormatter {
         return values
     }
 
+    /// Formats a personal media server result (Jellyfin, Emby, Plex, Silo) with the stream
+    /// templates when `debrid_format_server_results` is on. Port of upstream's `ServerResultValues`.
+    static func renderServerCandidate(
+        _ candidate: ServerCandidate,
+        service: String,
+        server: String,
+        source: String,
+        templates: DebridStreamTemplates
+    ) -> Rendered {
+        let values = values(
+            serverCandidate: candidate,
+            service: service,
+            server: server,
+            source: source
+        )
+        return Rendered(
+            name: DebridStreamTemplate.render(templates.name, values: values),
+            description: DebridStreamTemplate.render(templates.description, values: values)
+        )
+    }
+
+    static func values(
+        serverCandidate candidate: ServerCandidate,
+        service: String,
+        server: String,
+        source: String
+    ) -> [String: DebridTemplateValue] {
+        let releaseName = candidate.filename?.nilIfBlank ?? candidate.title
+        let labels = candidate.media.labels.joined(separator: " ")
+        let synthetic = Stream(
+            name: releaseName,
+            title: releaseName,
+            description: labels.isEmpty ? candidate.description : labels,
+            url: nil,
+            ytId: nil,
+            infoHash: nil,
+            fileIdx: nil,
+            externalUrl: nil,
+            behaviorHints: StreamBehaviorHints(
+                notWebReady: nil,
+                bingeGroup: nil,
+                countryWhitelist: nil,
+                proxyHeaders: nil,
+                videoSize: candidate.sizeBytes,
+                filename: candidate.filename
+            ),
+            addonName: source,
+            addonLogo: nil
+        )
+        let parsed = StreamAttributeParser.parse(synthetic)
+        var values: [String: DebridTemplateValue] = [
+            "stream.title": DebridTemplateValue(releaseName),
+            "stream.resolution": DebridTemplateValue(
+                candidate.media.resolution.map { "\($0)p" } ?? parsed.resolution.labelUnlessUnknown
+            ),
+            "stream.quality": DebridTemplateValue(parsed.quality.labelUnlessUnknown),
+            "stream.encode": DebridTemplateValue(
+                candidate.media.videoCodec?.nilIfBlank ?? parsed.encode.labelUnlessUnknown
+            ),
+            "stream.visualTags": DebridTemplateValue(parsed.visualTags.compactMap(\.labelUnlessUnknown)),
+            "stream.audioTags": DebridTemplateValue(parsed.audioTags.compactMap(\.labelUnlessUnknown)),
+            "stream.audioChannels": DebridTemplateValue(parsed.audioChannels.compactMap(\.labelUnlessUnknown)),
+            "stream.languages": DebridTemplateValue(parsed.languages.compactMap(\.labelUnlessUnknown)),
+            "stream.releaseGroup": DebridTemplateValue(parsed.releaseGroup?.nilIfBlank),
+            "stream.filename": DebridTemplateValue(candidate.filename?.nilIfBlank),
+            "stream.type": .text("server"),
+            "service.cached": .flag(true),
+            "service.shortName": .text(service),
+            "service.name": .text(server),
+            "addon.name": .text(source)
+        ]
+
+        if let size = candidate.sizeBytes, size > 0 {
+            values["stream.size"] = .bytes(size)
+        }
+        if let kbps = candidate.media.bitrateKbps, kbps > 0 {
+            let mbps = Double(kbps) / 1000.0
+            let formatted = mbps < 10
+                ? String(format: "%.1f Mbps", locale: Locale(identifier: "en_US_POSIX"), mbps)
+                : String(format: "%.0f Mbps", locale: Locale(identifier: "en_US_POSIX"), mbps)
+            values["stream.bitrate"] = .text(formatted)
+        }
+        if let year = year(in: releaseName) {
+            values["stream.year"] = .number(Double(year))
+        }
+        return values
+    }
+
     /// A four-digit year in the release title, which is where addons put it — the metadata that
     /// would carry it properly is on the title, not the stream.
     private static func year(in title: String?) -> Int? {

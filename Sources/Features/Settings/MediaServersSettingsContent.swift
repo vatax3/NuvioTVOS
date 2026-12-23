@@ -253,6 +253,7 @@ private struct PlexSignInSheet: View {
                         .font(.system(size: dp(56), weight: .bold, design: .monospaced))
                         .foregroundStyle(colors.secondary)
                         .padding(.vertical, NuvioTheme.spacing.sm)
+                        .environment(\.layoutDirection, .leftToRight)
 
                     if let statusText {
                         HStack(spacing: NuvioTheme.spacing.sm) {
@@ -570,6 +571,7 @@ private struct SiloSignInSheet: View {
                         Text(code.shownCode)
                             .font(.system(size: dp(52), weight: .bold, design: .monospaced))
                             .foregroundStyle(colors.secondary)
+                            .environment(\.layoutDirection, .leftToRight)
 
                         HStack(spacing: NuvioTheme.spacing.sm) {
                             ProgressView()
@@ -774,7 +776,8 @@ private struct MediaServerActionRow: View {
     var body: some View {
         Button(action: action) {
             SettingsRowContent(title: title, subtitle: subtitle, systemImage: systemImage) {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
+                    .accessibilityHidden(true)
                     .foregroundStyle(colors.textTertiary)
             }
         }

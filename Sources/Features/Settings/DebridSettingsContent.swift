@@ -57,6 +57,12 @@ struct DebridSettingsContent: View {
                     trailing: { SettingsValueLabel(value: "") },
                     action: { router.push(.streamFormat) }
                 )
+                SettingsToggle(
+                    title: L10n.text("settings.debrid.format_server_results", fallback: "Format media server results"),
+                    subtitle: L10n.text("settings.debrid.format_server_results_sub", fallback: "Apply your stream templates to Jellyfin, Emby, Plex, and Silo results"),
+                    systemImage: "server.rack",
+                    isOn: $debrid.formatServerResults
+                )
             }
 
             ChipRow(title: L10n.text("settings.debrid.section", fallback: "Section")) {

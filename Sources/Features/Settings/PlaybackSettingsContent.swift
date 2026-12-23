@@ -346,6 +346,11 @@ struct PlaybackSettingsContent: View {
                     subtitle: amplificationSubtitle,
                     isOn: $player.persistAudioAmplification
                 )
+                SettingsToggle(
+                    title: L10n.text("settings.playback.remember_audio_delay", fallback: "Remember audio delay per device"),
+                    subtitle: audioDelayPerDeviceSubtitle,
+                    isOn: $player.rememberAudioDelayPerDevice
+                )
             }
 
             SettingsCard(
@@ -370,6 +375,19 @@ struct PlaybackSettingsContent: View {
             return L10n.text("settings.playback.starts_at_zero", fallback: "Every film starts at 0 dB")
         }
         return db == 0 ? L10n.text("settings.playback.currently_zero", fallback: "Currently 0 dB") : "Currently +\(db) dB"
+    }
+
+    private var audioDelayPerDeviceSubtitle: String {
+        guard player.rememberAudioDelayPerDevice else {
+            return L10n.text(
+                "settings.playback.remember_audio_delay_sub",
+                fallback: "Save and restore the audio sync offset separately for each output device"
+            )
+        }
+        let route = AudioOutputRoute.current()
+        let ms = settings.audioDelayRoutes.delayMs(for: route.key) ?? 0
+        let offset = ms == 0 ? "0 ms" : (ms > 0 ? "+\(ms) ms" : "\(ms) ms")
+        return "\(route.displayName) · \(offset)"
     }
 
     // MARK: Subtitles
@@ -420,7 +438,7 @@ struct PlaybackSettingsContent: View {
                     title: L10n.text("settings.sub_appearance", fallback: "Subtitle Appearance"),
                     subtitle: L10n.text("settings.sub_appearance_entry_sub", fallback: "Font, colours, background, outline and shadow, with a preview"),
                     systemImage: "captions.bubble",
-                    trailing: { Image(systemName: "chevron.right").foregroundStyle(.secondary) },
+                    trailing: { Image(systemName: "chevron.forward").foregroundStyle(.secondary).accessibilityHidden(true) },
                     action: { router.push(.subtitleAppearance) }
                 )
                 if player.subtitleOutlineEnabled {

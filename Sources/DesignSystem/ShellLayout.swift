@@ -83,26 +83,42 @@ extension View {
 
 private struct HorizontalScrollerClip: ViewModifier {
     @Environment(\.shellRailTrailingEdge) private var railTrailingEdge
+    @Environment(\.layoutDirection) private var layoutDirection
     let overhang: CGFloat
     @State private var minX: CGFloat = 0
+    @State private var maxX: CGFloat = 0
+
+    private var clipInset: CGFloat {
+        guard railTrailingEdge > 0 else { return 0 }
+        if layoutDirection == .rightToLeft {
+            return max(0, maxX - railTrailingEdge)
+        }
+        return max(0, railTrailingEdge - minX)
+    }
 
     func body(content: Content) -> some View {
         content
             .scrollClipDisabled()
             .padding(.vertical, overhang)
-            .clipShape(LeadingInsetRectangle(inset: max(0, railTrailingEdge - minX)))
+            .clipShape(LeadingInsetRectangle(inset: clipInset, isRTL: layoutDirection == .rightToLeft))
             .padding(.vertical, -overhang)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { minX = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+                minX = rect.minX
+                maxX = rect.maxX
+            }
     }
 }
 
-/// A rectangle with its leading edge moved in by `inset`.
+/// A rectangle with its leading edge moved in by `inset` (left in LTR, right in RTL).
 private struct LeadingInsetRectangle: Shape {
     var inset: CGFloat
+    var isRTL: Bool = false
 
     func path(in rect: CGRect) -> Path {
-        Path(CGRect(x: rect.minX + min(inset, rect.width), y: rect.minY,
-                    width: max(0, rect.width - inset), height: rect.height))
+        let clamped = min(max(0, inset), rect.width)
+        let originX = isRTL ? rect.minX : rect.minX + clamped
+        return Path(CGRect(x: originX, y: rect.minY,
+                           width: max(0, rect.width - clamped), height: rect.height))
     }
 }
 

@@ -95,6 +95,8 @@ struct ContentCard: View {
                 router.posterOptions = .init(preview: item)
             }
             .accessibilityIdentifier("card.poster.\(item.id)")
+            .accessibilityLabel(posterAccessibilityLabel)
+            .accessibilityHint(L10n.text("accessibility.hold_for_options", fallback: "Hold Select for options"))
             .focusedIfAvailable(focusBinding, equals: focusKey ?? item.rowKey)
             .onFocusChange { focused in
                 guard focused != isFocused else { return }
@@ -113,11 +115,26 @@ struct ContentCard: View {
                 labels
                     .padding(.top, NuvioTheme.spacing.sm)
                     .frame(width: cardWidth, alignment: .leading)
+                    .accessibilityHidden(true)
             }
         }
         .frame(width: cardWidth, alignment: .leading)
         .animation(NuvioMotion.mediumTween, value: isExpanded)
         .onDisappear { cancelExpand() }
+    }
+
+    private var posterAccessibilityLabel: String {
+        var parts: [String] = [item.name]
+        if let info = item.releaseLabel(fullDate: metrics.showsFullReleaseDate) { parts.append(info) }
+        if metrics.showsRatings, let rating = item.imdbRating {
+            parts.append(L10n.format("rating.value", fallback: "%@ out of 10", String(format: "%.1f", rating)))
+        }
+        if showsWatched {
+            parts.append(L10n.text("accessibility.watched", fallback: "Watched"))
+        } else if showsInLibrary {
+            parts.append(L10n.text("accessibility.in_library", fallback: "In library"))
+        }
+        return parts.joined(separator: ", ")
     }
 
     // MARK: Artwork
@@ -416,6 +433,8 @@ struct ContinueWatchingCard: View {
                 )
             }
             .accessibilityIdentifier("card.continue.\(entry.preview.id)")
+            .accessibilityLabel(continueAccessibilityLabel)
+            .accessibilityHint(L10n.text("accessibility.hold_for_options", fallback: "Hold Select for options"))
             .focusedIfAvailable(focusBinding, equals: focusKey ?? entry.preview.rowKey)
             .onFocusChange { focused in
                 isFocused = focused
@@ -432,8 +451,16 @@ struct ContinueWatchingCard: View {
             }
             .padding(.top, NuvioTheme.spacing.sm)
             .frame(width: cardWidth, alignment: .leading)
+            .accessibilityHidden(true)
         }
         .frame(width: cardWidth, alignment: .leading)
+    }
+
+    private var continueAccessibilityLabel: String {
+        var parts: [String] = [entry.preview.name]
+        if let episodeTitle = entry.episodeTitle?.nilIfBlank { parts.append(episodeTitle) }
+        if !remainingLabel.isEmpty { parts.append(remainingLabel) }
+        return parts.joined(separator: ", ")
     }
 
     private var remainingLabel: String { entry.progress.remainingLabel }
@@ -527,6 +554,8 @@ struct EpisodeCard: View {
             ) { onLongPress?() }
             .focusedIfAvailable(focusBinding, equals: video.id)
             .onFocusChange { isFocused = $0 }
+            .accessibilityLabel(episodeAccessibilityLabel)
+            .accessibilityHint(onLongPress != nil ? L10n.text("accessibility.hold_for_options", fallback: "Hold Select for options") : "")
 
             VStack(alignment: .leading, spacing: NuvioTheme.spacing.xxs) {
                 HStack(spacing: NuvioTheme.spacing.sm) {
@@ -584,8 +613,27 @@ struct EpisodeCard: View {
                 }
             }
             .frame(width: tokens.width, alignment: .leading)
+            .accessibilityHidden(true)
         }
         .frame(width: tokens.width, alignment: .leading)
+    }
+
+    private var episodeAccessibilityLabel: String {
+        var parts: [String] = []
+        if let episode = video.episode {
+            parts.append(L10n.format("accessibility.episode_number", fallback: "Episode %@", "\(episode)"))
+        }
+        parts.append(video.displayTitle)
+        if let runtime = video.runtime?.nilIfBlank { parts.append(runtime) }
+        if showsRating, let rating = video.displayRating {
+            parts.append(L10n.format("rating.value", fallback: "%@ out of 10", String(format: "%.1f", rating)))
+        }
+        if isWatched {
+            parts.append(L10n.text(isRewatched ? "accessibility.rewatched" : "accessibility.watched", fallback: isRewatched ? "Rewatched" : "Watched"))
+        } else if progress > 0.01 {
+            parts.append("\(Int((progress * 100).rounded()))%")
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

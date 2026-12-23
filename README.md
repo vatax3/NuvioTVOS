@@ -233,8 +233,8 @@ that cannot be closed by simply porting another Swift view are:
    off to the YouTube app instead, and the trailer-on-focus setting says it is unavailable rather
    than sitting inert.
 4. **The complete `crypto-js` API inside the plugin runtime.** A native compatibility layer
-   covers WordArray, the common hashes/HMACs, PBKDF2 and AES CBC/ECB/GCM. Less common algorithms
-   such as DES/TripleDES and unimplemented npm surface still fail explicitly.
+   covers WordArray, the common hashes/HMACs, PBKDF2, AES CBC/ECB/GCM, DES, and TripleDES.
+   Unimplemented npm surface fails explicitly.
 
 Smaller player gaps: no playback issue reporting and no torrent progress overlay. Subtitle timing
 can now be corrected by pointing at a line rather than nudging a number, and that delay reaches the

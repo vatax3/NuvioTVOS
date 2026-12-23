@@ -131,9 +131,11 @@ struct PinKeypad: View {
                     .focused(focus, equals: 0)
                 key(systemImage: "delete.left", action: onDelete)
                     .focused(focus, equals: -1)
+                    .accessibilityLabel(L10n.text("accessibility.delete_digit", fallback: "Delete"))
             }
         }
         .focusSection()
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder
@@ -188,6 +190,7 @@ struct ProfileAvatar: View {
                         .foregroundStyle(.white)
                         .padding(diameter * 0.08)
                         .background(Circle().fill(.black.opacity(0.65)))
+                        .accessibilityHidden(true)
                 }
             }
     }

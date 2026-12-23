@@ -138,9 +138,12 @@ struct AetherPlayerView: View {
                 onPlaybackFailure(L10n.text("player.error_unplayable_url"), true)
                 return
             }
+            let resolvedHeaders = PlaybackUserAgentFallback.resolvePlaybackHeaders(
+                for: request.streamURL, headers: request.headers
+            )
             adapter.start(
                 url: url,
-                headers: request.headers,
+                headers: resolvedHeaders,
                 startAt: resumeAt,
                 audioLanguages: audioLanguages,
                 subtitleLanguages: subtitleLanguages,

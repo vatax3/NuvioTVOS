@@ -19,6 +19,7 @@ struct PlayerRailOverlay<Content: View>: View {
                 Text(title)
                     .nuvioText(NuvioTypography.headlineMedium)
                     .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
 
                 HStack(alignment: .top, spacing: dp(14)) {
                     content()
@@ -133,6 +134,7 @@ struct PlayerRailCard: View {
                     Image(systemName: "checkmark")
                         .font(.system(size: NuvioTheme.sizes.icons.sm, weight: .semibold))
                         .foregroundStyle(colors.onSecondary)
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, NuvioTheme.spacing.md)
@@ -143,6 +145,7 @@ struct PlayerRailCard: View {
         .buttonStyle(PlayerRailCardStyle(isSelected: isSelected))
         .focusEffectDisabled()
         .focused($focused)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onAppear {
             guard requestsInitialFocus else { return }
             Task { @MainActor in focused = true }
@@ -174,8 +177,20 @@ struct PlayerRailStepper: View {
                 .foregroundStyle(.white)
                 .monospacedDigit()
             HStack(spacing: dp(6)) {
-                stepButton("minus", enabled: canDecrease, initialFocus: requestsInitialFocus && canDecrease, action: onDecrease)
-                stepButton("plus", enabled: canIncrease, initialFocus: requestsInitialFocus && !canDecrease, action: onIncrease)
+                stepButton(
+                    "minus",
+                    label: L10n.format("accessibility.decrease", fallback: "Decrease %@", title),
+                    enabled: canDecrease,
+                    initialFocus: requestsInitialFocus && canDecrease,
+                    action: onDecrease
+                )
+                stepButton(
+                    "plus",
+                    label: L10n.format("accessibility.increase", fallback: "Increase %@", title),
+                    enabled: canIncrease,
+                    initialFocus: requestsInitialFocus && !canDecrease,
+                    action: onIncrease
+                )
             }
             Text(helper)
                 .nuvioText(NuvioTypography.bodySmall)
@@ -188,12 +203,15 @@ struct PlayerRailStepper: View {
 
     private func stepButton(
         _ systemImage: String,
+        label: String,
         enabled: Bool,
         initialFocus: Bool,
         action: @escaping (Int) -> Void
     ) -> some View {
         PlayerRailStepButton(
             systemImage: systemImage,
+            accessibilityLabel: label,
+            accessibilityValue: value,
             enabled: enabled,
             requestsInitialFocus: initialFocus,
             action: action
@@ -206,6 +224,8 @@ private struct PlayerRailStepButton: View {
     @FocusState private var focused: Bool
 
     let systemImage: String
+    let accessibilityLabel: String
+    let accessibilityValue: String
     let enabled: Bool
     let requestsInitialFocus: Bool
     /// The step, with a multiplier the hold ramp supplies and a single press leaves at 1.
@@ -231,6 +251,8 @@ private struct PlayerRailStepButton: View {
         .focusEffectDisabled()
         .disabled(!enabled)
         .focused($focused)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(accessibilityValue)
         // Holding it runs the step repeatedly, with the step growing the longer it is held: the
         // audio delay moves in 25ms increments over a range of seconds, so pressing once per
         // increment is a chore and nobody did it.

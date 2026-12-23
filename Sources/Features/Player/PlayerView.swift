@@ -2604,9 +2604,12 @@ private struct AVPlayerContainer: UIViewControllerRepresentable {
 
         // Addons hand back `behaviorHints.proxyHeaders.request` for sources that need auth
         // or a specific referer; AVURLAsset can only take those at construction time.
-        let options: [String: Any] = request.headers.isEmpty
+        let resolvedHeaders = PlaybackUserAgentFallback.resolvePlaybackHeaders(
+            for: request.streamURL, headers: request.headers
+        )
+        let options: [String: Any] = resolvedHeaders.isEmpty
             ? [:]
-            : ["AVURLAssetHTTPHeaderFieldsKey": request.headers]
+            : ["AVURLAssetHTTPHeaderFieldsKey": resolvedHeaders]
         let asset = AVURLAsset(url: url, options: options)
         let item = AVPlayerItem(asset: asset)
         item.externalMetadata = metadata()

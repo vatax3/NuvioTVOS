@@ -15,6 +15,7 @@ struct SettingsCard<Content: View>: View {
                 Text(title)
                     .nuvioText(NuvioTextStyles.tab)
                     .foregroundStyle(colors.textTertiary)
+                    .accessibilityAddTraits(.isHeader)
             }
             VStack(spacing: NuvioTheme.spacing.xs) {
                 content
@@ -56,6 +57,7 @@ struct SettingsRowContent<Trailing: View>: View {
                     .font(.system(size: NuvioTheme.sizes.icons.md))
                     .foregroundStyle(colors.textSecondary)
                     .frame(width: NuvioTheme.sizes.icons.lg)
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: NuvioTheme.spacing.xxs) {
                 Text(title)
@@ -114,9 +116,10 @@ struct SettingsValueLabel: View {
                 .nuvioText(NuvioTextStyles.metadata)
                 .foregroundStyle(colors.textSecondary)
             if chevron {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.system(size: NuvioTheme.sizes.icons.xs, weight: .semibold))
                     .foregroundStyle(colors.textTertiary)
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -146,9 +149,11 @@ struct SettingsToggle: View {
                         .padding(.horizontal, dp(3))
                 }
                 .animation(NuvioMotion.quickTween, value: isOn)
+                .accessibilityHidden(true)
             },
             action: { isOn.toggle() }
         )
+        .accessibilityValue(isOn ? L10n.text("accessibility.on", fallback: "On") : L10n.text("accessibility.off", fallback: "Off"))
     }
 }
 
@@ -365,7 +370,7 @@ struct SettingsView: View {
                 } else {
                     SettingsRow(
                         title: L10n.text("navigation.settings"),
-                        systemImage: "chevron.left",
+                        systemImage: "chevron.backward",
                         action: { listSection = nil }
                     )
                     Text(section.title)
@@ -440,6 +445,7 @@ struct ThemeSettingsContent: View {
     @Environment(\.nuvioColors) private var colors
     @Environment(AppSettings.self) private var settings
     @Environment(Router.self) private var router
+    @State private var showsLanguagePicker = false
 
     var body: some View {
         @Bindable var app = settings.app
@@ -530,19 +536,12 @@ struct ThemeSettingsContent: View {
                     fallback: "Independent of the Apple TV's own language. Only languages Nuvio ships are listed."
                 )
             ) {
-                ForEach(AppLanguage.allCases) { language in
-                    SettingsRow(
-                        title: language.displayName,
-                        systemImage: "globe",
-                        trailing: {
-                            if app.language == language {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(colors.secondary)
-                            }
-                        },
-                        action: { app.language = language }
-                    )
-                }
+                SettingsRow(
+                    title: L10n.text("settings.appearance.language", fallback: "Language"),
+                    systemImage: "globe",
+                    trailing: { SettingsValueLabel(value: app.language.displayName) },
+                    action: { showsLanguagePicker = true }
+                )
             }
 
             SettingsCard(title: L10n.text("settings.appearance.settings_layout", fallback: "Settings layout")) {
@@ -551,6 +550,54 @@ struct ThemeSettingsContent: View {
                     subtitle: L10n.text("settings.appearance.presentation_subtitle", fallback: "How this screen itself is laid out"),
                     selection: $app.settingsUIStyle
                 )
+            }
+        }
+        .sheet(isPresented: $showsLanguagePicker) {
+            AppLanguagePickerSheet(selected: app.language) { picked in
+                app.language = picked
+                showsLanguagePicker = false
+            }
+            .environment(\.nuvioColors, colors)
+        }
+    }
+}
+
+private struct AppLanguagePickerSheet: View {
+    @Environment(\.nuvioColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+
+    let selected: AppLanguage
+    let onSelect: (AppLanguage) -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: NuvioTheme.spacing.xs) {
+                    ForEach(AppLanguage.pickerOrder) { language in
+                        SettingsRow(
+                            title: language.displayName,
+                            systemImage: "globe",
+                            trailing: {
+                                if language == selected {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(colors.secondary)
+                                        .accessibilityHidden(true)
+                                }
+                            },
+                            action: { onSelect(language) }
+                        )
+                        .accessibilityAddTraits(language == selected ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, NuvioTheme.layout.tvSafeHorizontal)
+                .padding(.vertical, NuvioTheme.spacing.xl)
+            }
+            .background(colors.background.ignoresSafeArea())
+            .navigationTitle(L10n.text("settings.appearance.language", fallback: "Language"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.text("common.cancel", fallback: "Cancel")) { dismiss() }
+                }
             }
         }
     }

@@ -41,6 +41,7 @@ struct InPlayerPanel<Content: View>: View {
                                 .nuvioText(NuvioTextStyles.sectionTitle)
                                 .foregroundStyle(colors.textPrimary)
                                 .lineLimit(1)
+                                .accessibilityAddTraits(.isHeader)
                             if let subtitle = subtitle?.nilIfBlank {
                                 Text(subtitle)
                                     .nuvioText(NuvioTextStyles.metadata)
@@ -262,6 +263,7 @@ struct InPlayerPanelRow: View {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(colors.secondary)
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, NuvioTheme.spacing.md)
@@ -280,6 +282,7 @@ struct InPlayerPanelRow: View {
             swallowsNextPress: $swallowsNextPress
         ) { onHold?() }
         .accessibilityIdentifier(identifier ?? "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onAppear {
             guard requestsInitialFocus else { return }
             // Retried rather than written once. A focus binding only takes if its target is

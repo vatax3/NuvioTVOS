@@ -15,11 +15,30 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(AppLanguage.from(""), .system)
     }
 
-    /// A code from a build that shipped more tables than this one must not become a picker entry
-    /// that changes nothing.
+    /// A code from an unknown language falls back to System, while Android aliases resolve.
     func testALanguageWeDoNotShipFallsBackToSystem() {
-        XCTAssertEqual(AppLanguage.from("de"), .system)
+        XCTAssertEqual(AppLanguage.from("xx"), .system)
         XCTAssertEqual(AppLanguage.from("zz"), .system)
+        XCTAssertEqual(AppLanguage.from("de"), .german)
+        XCTAssertEqual(AppLanguage.from("in"), .indonesian)
+        XCTAssertEqual(AppLanguage.from("iw"), .hebrew)
+        XCTAssertEqual(AppLanguage.from("no"), .norwegian)
+        XCTAssertEqual(AppLanguage.from("zh-CN"), .chineseSimplified)
+        XCTAssertEqual(AppLanguage.from("zh-TW"), .chineseTraditional)
+    }
+
+    func testRTLLayoutDirectionAndTextDirection() {
+        XCTAssertTrue(AppLanguage.arabic.isRTL)
+        XCTAssertTrue(AppLanguage.hebrew.isRTL)
+        XCTAssertEqual(AppLanguage.arabic.layoutDirection, .rightToLeft)
+        XCTAssertEqual(AppLanguage.hebrew.layoutDirection, .rightToLeft)
+        XCTAssertFalse(AppLanguage.english.isRTL)
+        XCTAssertEqual(AppLanguage.french.layoutDirection, .leftToRight)
+
+        XCTAssertTrue("مرحبا بالعالم".isContentRTL)
+        XCTAssertTrue("שלום עולם".isContentRTL)
+        XCTAssertFalse("Breaking Bad".isContentRTL)
+        XCTAssertFalse("12345".isContentRTL)
     }
 
     /// Only what is actually in the bundle is offered.

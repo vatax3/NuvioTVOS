@@ -115,5 +115,7 @@ private struct ProfileScopedRoot: View {
             .environment(libraryBadges)
             .environment(\.nuvioColors, settings.app.colors)
             .environment(\.nuvioFont, settings.app.font)
+            .environment(\.layoutDirection, settings.app.language.layoutDirection)
+            .environment(\.locale, settings.app.language.locale)
     }
 }

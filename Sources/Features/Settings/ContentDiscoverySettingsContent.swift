@@ -177,7 +177,7 @@ struct IntegrationsHubContent: View {
             if section != .hub {
                 SettingsRow(
                     title: L10n.text("settings.discovery.back_to_integrations", fallback: "Back to integrations"),
-                    systemImage: "chevron.left",
+                    systemImage: "chevron.backward",
                     action: { section = .hub }
                 )
             }

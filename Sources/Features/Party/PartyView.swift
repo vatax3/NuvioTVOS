@@ -285,6 +285,7 @@ struct PartyRoster: View {
                     .nuvioText(NuvioTypography.headlineLarge)
                     .foregroundStyle(colors.textPrimary)
                     .monospaced()
+                    .environment(\.layoutDirection, .leftToRight)
                 Text(connectionLabel)
                     .nuvioText(NuvioTextStyles.metadata)
                     .foregroundStyle(colors.textSecondary)

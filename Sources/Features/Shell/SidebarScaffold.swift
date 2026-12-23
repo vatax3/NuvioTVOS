@@ -9,6 +9,7 @@ import SwiftUI
 /// transition smooth on the tvOS focus engine.
 struct SidebarScaffold<Content: View>: View {
     @Environment(\.nuvioColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(Router.self) private var router
     @Environment(AppSettings.self) private var settings
     @Environment(ProfileStore.self) private var profiles
@@ -160,7 +161,10 @@ struct SidebarScaffold<Content: View>: View {
                 .environment(
                     \.shellRailTrailingEdge,
                     isModernSidebar && !isHiddenRail && closedRailMaxX > 0
-                        ? closedRailMaxX + NuvioTheme.spacing.sm : 0
+                        ? (layoutDirection == .rightToLeft
+                            ? closedRailMaxX - NuvioTheme.spacing.sm
+                            : closedRailMaxX + NuvioTheme.spacing.sm)
+                        : 0
                 )
                 // Android's `sidebarBlocksContentKeys`: while the panel is open the content
                 // stops taking input entirely. Without it the panel — which overlays the
@@ -213,11 +217,12 @@ struct SidebarScaffold<Content: View>: View {
 
     /// The sidebar with its paddings, the full-height focus section and RIGHT-to-close.
     private func panelColumn(width: CGFloat?) -> some View {
-        sidebar
+        let isRTL = layoutDirection == .rightToLeft
+        return sidebar
             // Only the closed icons count: the open panel covers content that is disabled
             // anyway, and measuring it would clip every row to the panel's width.
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { maxX in
-                if !showsPanel { closedRailMaxX = maxX }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+                if !showsPanel { closedRailMaxX = isRTL ? rect.minX : rect.maxX }
             }
             .padding(.leading, railLeadingPadding)
             .padding(.top, NuvioTheme.spacing.lg)
@@ -232,11 +237,12 @@ struct SidebarScaffold<Content: View>: View {
             // nearest focusable item, which is the pill.
             .frame(maxHeight: .infinity, alignment: .top)
             .focusSection()
-            // RIGHT is the way back to the content. It cannot be left to the focus engine:
-            // the content is disabled while the panel is open, so there is nothing to the
-            // right to move to until the panel closes.
+            // Moving away from the sidebar returns to content (RIGHT in LTR, LEFT in RTL).
+            // It cannot be left to the focus engine: the content is disabled while the panel
+            // is open, so there is nothing to move into until the panel closes.
             .onMoveCommand { direction in
-                if direction == .right, isExpanded { collapse() }
+                let towardContent: MoveCommandDirection = isRTL ? .left : .right
+                if direction == towardContent, isExpanded { collapse() }
             }
     }
 
@@ -513,6 +519,8 @@ private struct SidebarItemView: View {
     var body: some View {
         styledButton
             .contentShape(Rectangle())
+            .accessibilityLabel(tab.title)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// Liquid Glass where the system has it. `GlassButtonStyle` is the one Liquid Glass surface

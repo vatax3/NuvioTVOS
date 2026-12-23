@@ -300,6 +300,7 @@ struct SectionHeader: View {
             Text(title)
                 .nuvioText(NuvioTextStyles.sectionTitle)
                 .foregroundStyle(colors.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
                     .nuvioText(NuvioTextStyles.metadata)
@@ -347,6 +348,8 @@ struct RatingLabel: View {
                 .nuvioText(NuvioTextStyles.metadata)
                 .foregroundStyle(colors.textPrimary)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.format("rating.value", fallback: "%@ out of 10", String(format: "%.1f", rating)))
     }
 }
 
@@ -365,6 +368,7 @@ struct WatchProgressBar: View {
             }
         }
         .frame(height: NuvioTheme.strokes.progress)
+        .accessibilityHidden(true)
     }
 }
 
@@ -391,6 +395,7 @@ struct RatingsStrip: View {
                         .nuvioText(NuvioTextStyles.metadata)
                         .foregroundStyle(colors.textPrimary)
                 }
+                .accessibilityElement(children: .combine)
             }
         }
     }

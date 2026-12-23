@@ -22,6 +22,7 @@ struct SettingsOptionRow<T: SettingsOption>: View {
                         .font(.system(size: NuvioTheme.sizes.icons.md))
                         .foregroundStyle(colors.textSecondary)
                         .frame(width: NuvioTheme.sizes.icons.lg)
+                        .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: NuvioTheme.spacing.xxs) {
                     Text(title)
@@ -194,6 +195,7 @@ struct SettingsPriorityListRow<T: SettingsOption>: View {
                         .buttonStyle(NuvioRowButtonStyle(cornerRadius: NuvioTheme.radii.full))
                         .disabled(index == 0)
                         .opacity(index == 0 ? NuvioTheme.effects.disabledAlpha : 1)
+                        .accessibilityLabel(L10n.format("accessibility.move_up", fallback: "Move %@ up", option.displayName))
 
                         Button(action: { move(index, by: 1) }) {
                             Image(systemName: "arrow.down")
@@ -203,6 +205,7 @@ struct SettingsPriorityListRow<T: SettingsOption>: View {
                         .buttonStyle(NuvioRowButtonStyle(cornerRadius: NuvioTheme.radii.full))
                         .disabled(index == order.count - 1)
                         .opacity(index == order.count - 1 ? NuvioTheme.effects.disabledAlpha : 1)
+                        .accessibilityLabel(L10n.format("accessibility.move_down", fallback: "Move %@ down", option.displayName))
                     }
                     .foregroundStyle(colors.textSecondary)
                     .padding(.horizontal, NuvioTheme.spacing.md)
@@ -259,7 +262,11 @@ struct SettingsStepperRow: View {
             systemImage: systemImage,
             trailing: {
                 HStack(spacing: NuvioTheme.spacing.sm) {
-                    stepButton("minus", enabled: canStep(by: -1)) {
+                    stepButton(
+                        "minus",
+                        label: L10n.format("accessibility.decrease", fallback: "Decrease %@", title),
+                        enabled: canStep(by: -1)
+                    ) {
                         stepValue(by: -1)
                     }
                     Text(format(value))
@@ -267,7 +274,11 @@ struct SettingsStepperRow: View {
                         .foregroundStyle(colors.textPrimary)
                         .frame(minWidth: dp(96))
                         .accessibilityIdentifier("settings.stepper.value.\(title)")
-                    stepButton("plus", enabled: canStep(by: 1)) {
+                    stepButton(
+                        "plus",
+                        label: L10n.format("accessibility.increase", fallback: "Increase %@", title),
+                        enabled: canStep(by: 1)
+                    ) {
                         stepValue(by: 1)
                     }
                 }
@@ -294,7 +305,7 @@ struct SettingsStepperRow: View {
             : min(range.upperBound, value + step)
     }
 
-    private func stepButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func stepButton(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: NuvioTheme.sizes.icons.sm, weight: .semibold))
@@ -304,6 +315,8 @@ struct SettingsStepperRow: View {
         .buttonStyle(NuvioRowButtonStyle(cornerRadius: NuvioTheme.radii.full))
         .disabled(!enabled)
         .opacity(enabled ? 1 : NuvioTheme.effects.disabledAlpha)
+        .accessibilityLabel(label)
+        .accessibilityValue(format(value))
     }
 }
 
@@ -324,7 +337,11 @@ struct SettingsDecimalStepperRow: View {
             subtitle: subtitle,
             trailing: {
                 HStack(spacing: NuvioTheme.spacing.sm) {
-                    stepButton("minus", enabled: value > range.lowerBound) {
+                    stepButton(
+                        "minus",
+                        label: L10n.format("accessibility.decrease", fallback: "Decrease %@", title),
+                        enabled: value > range.lowerBound
+                    ) {
                         value = max(range.lowerBound, value - step)
                     }
                     Text(format(value))
@@ -332,7 +349,11 @@ struct SettingsDecimalStepperRow: View {
                         .foregroundStyle(colors.textPrimary)
                         .frame(minWidth: dp(96))
                         .accessibilityIdentifier("settings.stepper.value.\(title)")
-                    stepButton("plus", enabled: value < range.upperBound) {
+                    stepButton(
+                        "plus",
+                        label: L10n.format("accessibility.increase", fallback: "Increase %@", title),
+                        enabled: value < range.upperBound
+                    ) {
                         value = min(range.upperBound, value + step)
                     }
                 }
@@ -341,7 +362,7 @@ struct SettingsDecimalStepperRow: View {
         .focusSection()
     }
 
-    private func stepButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func stepButton(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: NuvioTheme.sizes.icons.sm, weight: .semibold))
@@ -351,6 +372,8 @@ struct SettingsDecimalStepperRow: View {
         .buttonStyle(NuvioRowButtonStyle(cornerRadius: NuvioTheme.radii.full))
         .disabled(!enabled)
         .opacity(enabled ? 1 : NuvioTheme.effects.disabledAlpha)
+        .accessibilityLabel(label)
+        .accessibilityValue(format(value))
     }
 }
 
@@ -436,6 +459,7 @@ struct SettingsInfoRow: View {
         }
         .padding(.horizontal, NuvioTheme.spacing.lg)
         .padding(.vertical, NuvioTheme.spacing.sm)
+        .accessibilityElement(children: .combine)
     }
 }
 

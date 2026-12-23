@@ -289,11 +289,12 @@ final class MediaServerStore {
         year: Int?,
         imdbId: String?,
         season: Int?,
-        episode: Int?
+        episode: Int?,
+        debridTemplates: DebridStreamTemplates? = nil
     ) async -> [Stream] {
         // Direct native server item (`srv1:...`)
         if let ref = ServerItemRef.parse(videoId) {
-            return (try? await streamsForRef(ref)) ?? []
+            return (try? await streamsForRef(ref, debridTemplates: debridTemplates)) ?? []
         }
 
         // Match Stremio titles against enabled servers by external IDs or title + year.
@@ -326,7 +327,7 @@ final class MediaServerStore {
                     targetItemId = matched.itemId
                 }
                 let ref = ServerItemRef(connectionId: conn.id, itemId: targetItemId)
-                if let streams = try? await streamsForRef(ref) {
+                if let streams = try? await streamsForRef(ref, debridTemplates: debridTemplates) {
                     out.append(contentsOf: streams)
                 }
                 break
@@ -335,18 +336,31 @@ final class MediaServerStore {
         return out
     }
 
-    private func streamsForRef(_ ref: ServerItemRef) async throws -> [Stream] {
+    private func streamsForRef(
+        _ ref: ServerItemRef,
+        debridTemplates: DebridStreamTemplates? = nil
+    ) async throws -> [Stream] {
         guard let session = session(for: ref.connectionId),
               let provider = providers[session.connection.providerId] else {
             throw ServerException(.notFound)
         }
         let label = sourceLabel(for: session.connection)
+        let service = provider.displayName
         let candidates = try await provider.candidates(session: session, itemId: ref.itemId)
         return candidates.map { candidate in
-            Stream(
-                name: candidate.title,
+            let formatted = debridTemplates.map { templates in
+                DebridStreamFormatter.renderServerCandidate(
+                    candidate,
+                    service: service,
+                    server: session.connection.name,
+                    source: label,
+                    templates: templates
+                )
+            }
+            return Stream(
+                name: formatted?.name.nilIfBlank ?? candidate.title,
                 title: nil,
-                description: candidate.description,
+                description: formatted?.description.nilIfBlank ?? candidate.description,
                 url: nil,
                 ytId: nil,
                 infoHash: nil,

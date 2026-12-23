@@ -89,6 +89,12 @@ final class MPVEngine {
     /// sample invalidates the complete SwiftUI player tree on the main actor and can starve
     /// AudioUnit. The reference iOS bridge samples state; tvOS now does the same at 4 Hz.
     @ObservationIgnored private var lastPositionPublication = CACurrentMediaTime()
+    /// State for upstream's 428/403 non-browser User-Agent retry (`tryMpvFallbackUserAgentRetry`).
+    @ObservationIgnored private var activeURL: String = ""
+    @ObservationIgnored private var activeHeaders: [String: String] = [:]
+    @ObservationIgnored private var activeStartAt: Double = 0
+    @ObservationIgnored private var activeStartFraction: Double?
+    @ObservationIgnored private var didRetryFallbackUserAgent = false
 
     typealias MPVTrack = PlayerTrack
 
@@ -236,10 +242,15 @@ final class MPVEngine {
         if verboseLogging { setOption("msg-level", "all=v") }
 
         // The header set a debrid link needs — the reason this path exists at all.
-        if !headers.isEmpty {
-            let joined = headers.map { "\($0.key): \($0.value)" }.joined(separator: ",")
-            setOption("http-header-fields", joined)
-        }
+        // Resolve any host that previously rejected a browser User-Agent with 428/403, and
+        // pass User-Agent through mpv's dedicated option so it is never duplicated.
+        let resolvedHeaders = PlaybackUserAgentFallback.resolvePlaybackHeaders(for: url, headers: headers)
+        activeURL = url
+        activeHeaders = resolvedHeaders
+        activeStartAt = startAt
+        activeStartFraction = startFraction
+        didRetryFallbackUserAgent = false
+        applyNetworkHeaders(resolvedHeaders, asOption: true)
         // ClearKey DRM: FFmpeg's CENC decryption, for DASH and MP4 (see `ClearKeys`). One engine
         // per file here, so there is no previous file's keys to clear.
         if let clearKeys = clearKeys?.nilIfBlank {
@@ -581,6 +592,9 @@ final class MPVEngine {
             // proves the decoder produced a video configuration for the renderer; setting the
             // flag at load time made the first-frame watchdog permanently blind.
             hasRenderedFrame = true
+            if didRetryFallbackUserAgent {
+                PlaybackUserAgentFallback.rememberHost(for: activeURL)
+            }
             // And it is the first moment `video-params` carries a colorimetry, which the
             // file-loaded pass above reads a beat too early — the comment two lines up says why.
             //
@@ -596,6 +610,7 @@ final class MPVEngine {
             let end = data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
             // `error` means the source failed; EOF is a normal finish.
             if end.reason == MPV_END_FILE_REASON_ERROR {
+                if tryFallbackUserAgentRetry() { return }
                 // mpv's own words said accurately what had happened and nothing about what to do
                 // about it — a viewer reading "unrecognized file format" on a television learns
                 // only that something is wrong. The raw text is kept underneath; see
@@ -691,6 +706,56 @@ final class MPVEngine {
         default:
             break
         }
+    }
+
+    private func applyNetworkHeaders(_ headers: [String: String], asOption: Bool) {
+        let (userAgent, otherHeaders) = PlaybackUserAgentFallback.extractUserAgentAndHeaders(headers)
+        let write: (String, String) -> Void = { name, value in
+            if asOption {
+                self.setOption(name, value)
+            } else if let handle = self.handle {
+                mpv_set_property_string(handle, name, value)
+            }
+        }
+        if let userAgent {
+            write("user-agent", userAgent)
+        }
+        if !otherHeaders.isEmpty {
+            let joined = otherHeaders.map { "\($0.key): \($0.value)" }.joined(separator: ",")
+            write("http-header-fields", joined)
+        } else if !asOption {
+            write("http-header-fields", "")
+        }
+    }
+
+    /// Upstream's `tryMpvFallbackUserAgentRetry`: if an addon supplied a browser (`Mozilla/...`)
+    /// User-Agent and the server rejected it with HTTP 428 or 403, retry once with a non-browser
+    /// User-Agent (`NuvioPlayer/1.0`) and remember the host on first decoded frame.
+    private func tryFallbackUserAgentRetry() -> Bool {
+        guard !activeURL.isEmpty else { return false }
+        let httpCode = PlaybackUserAgentFallback.httpStatusCode(fromLogLines: logTail)
+        guard PlaybackUserAgentFallback.shouldRetryWithFallbackUserAgent(
+            httpStatus: httpCode,
+            headers: activeHeaders,
+            alreadyRetried: didRetryFallbackUserAgent
+        ) else {
+            return false
+        }
+        let fallbackHeaders = PlaybackUserAgentFallback.withFallbackUserAgent(activeHeaders)
+        didRetryFallbackUserAgent = true
+        activeHeaders = fallbackHeaders
+        logTail.removeAll()
+        applyNetworkHeaders(fallbackHeaders, asOption: false)
+        if !hasRenderedFrame, let handle {
+            if activeStartAt > 1 {
+                mpv_set_property_string(handle, "start", String(format: "%.3f", activeStartAt))
+            } else if let fraction = activeStartFraction, fraction > 0, fraction < 1 {
+                mpv_set_property_string(handle, "start", String(format: "%.4f%%", fraction * 100))
+            }
+        }
+        log.warning("MPV retrying stream with fallback User-Agent after HTTP \(httpCode ?? 0, privacy: .public)")
+        command(["loadfile", activeURL, "replace"])
+        return true
     }
 
     /// Claims the playback route. Failures are recorded rather than swallowed — a refused

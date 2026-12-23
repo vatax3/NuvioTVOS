@@ -100,6 +100,13 @@ final class DebridSettingsStore: PreferenceStore {
         }
     }
 
+    /// `debrid_format_server_results`: applies the stream name/description templates above to
+    /// Jellyfin, Emby, Plex, and Silo results as well (synced with Android under `debrid_settings`).
+    var formatServerResults: Bool {
+        get { bool("debrid_format_server_results", default: false) }
+        set { setBool("debrid_format_server_results", newValue) }
+    }
+
     // MARK: Derived
 
     func apiKey(for provider: DebridProvider) -> String {

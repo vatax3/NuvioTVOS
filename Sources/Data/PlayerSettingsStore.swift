@@ -213,6 +213,14 @@ final class PlayerSettingsStore: PreferenceStore {
         set { setInt("audio_amplification_db", newValue) }
     }
 
+    /// `remember_audio_delay_per_device`: stores the audio delay per audio output route
+    /// (HDMI/eARC vs AirPods/Bluetooth) and restores it on playback start and route changes.
+    /// Local to this device (`SettingsBlob.localOnlyPlayerKeys`), matching upstream.
+    var rememberAudioDelayPerDevice: Bool {
+        get { bool("remember_audio_delay_per_device", default: false) }
+        set { setBool("remember_audio_delay_per_device", newValue) }
+    }
+
     /// How loud the centre channel is folded into a downmix — the dialogue control.
     ///
     /// See `PlayerAudioMix.centerMixLevel(db:)`: zero means libswresample's own default, so the

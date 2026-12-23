@@ -48,17 +48,91 @@ enum PluginCrypto {
         let options: CCOptions = ecb
             ? CCOptions(kCCOptionECBMode | (normalized.contains("NOPADDING") ? 0 : kCCOptionPKCS7Padding))
             : CCOptions(normalized.contains("NOPADDING") ? 0 : kCCOptionPKCS7Padding)
-        return aesBlock(encrypting: encrypting, options: options, key: key, iv: ecb ? nil : iv, input: input)
+        return ccBlock(
+            algorithm: CCAlgorithm(kCCAlgorithmAES),
+            blockSize: kCCBlockSizeAES128,
+            encrypting: encrypting,
+            options: options,
+            key: key,
+            iv: ecb ? nil : iv,
+            input: input
+        )
     }
 
-    private static func aesBlock(
+    /// DES-CBC/ECB via CommonCrypto (8-byte key, 8-byte block/IV), matching CryptoJS.DES.
+    static func des(
+        encrypting: Bool,
+        mode: String,
+        key: Data,
+        iv: Data,
+        input: Data
+    ) -> Data? {
+        let normalized = mode.uppercased()
+        let ecb = normalized.contains("ECB")
+        let normalizedKey = fixedLength(key, length: kCCKeySizeDES)
+        let normalizedIV = ecb ? nil : fixedLength(iv, length: kCCBlockSizeDES)
+        let options: CCOptions = ecb
+            ? CCOptions(kCCOptionECBMode | (normalized.contains("NOPADDING") ? 0 : kCCOptionPKCS7Padding))
+            : CCOptions(normalized.contains("NOPADDING") ? 0 : kCCOptionPKCS7Padding)
+        return ccBlock(
+            algorithm: CCAlgorithm(kCCAlgorithmDES),
+            blockSize: kCCBlockSizeDES,
+            encrypting: encrypting,
+            options: options,
+            key: normalizedKey,
+            iv: normalizedIV,
+            input: input
+        )
+    }
+
+    /// TripleDES (DES-EDE3) CBC/ECB via CommonCrypto (24-byte key, 8-byte block/IV), matching
+    /// CryptoJS.TripleDES including 2-key 16-byte expansion (`K1 || K2 || K1`).
+    static func tripleDES(
+        encrypting: Bool,
+        mode: String,
+        key: Data,
+        iv: Data,
+        input: Data
+    ) -> Data? {
+        let normalized = mode.uppercased()
+        let ecb = normalized.contains("ECB")
+        let normalizedKey: Data
+        if key.count == 16 {
+            normalizedKey = key + key.prefix(8)
+        } else {
+            normalizedKey = fixedLength(key, length: kCCKeySize3DES)
+        }
+        let normalizedIV = ecb ? nil : fixedLength(iv, length: kCCBlockSize3DES)
+        let options: CCOptions = ecb
+            ? CCOptions(kCCOptionECBMode | (normalized.contains("NOPADDING") ? 0 : kCCOptionPKCS7Padding))
+            : CCOptions(normalized.contains("NOPADDING") ? 0 : kCCOptionPKCS7Padding)
+        return ccBlock(
+            algorithm: CCAlgorithm(kCCAlgorithm3DES),
+            blockSize: kCCBlockSize3DES,
+            encrypting: encrypting,
+            options: options,
+            key: normalizedKey,
+            iv: normalizedIV,
+            input: input
+        )
+    }
+
+    private static func fixedLength(_ data: Data, length: Int) -> Data {
+        if data.count == length { return data }
+        if data.count > length { return data.prefix(length) }
+        return data + Data(repeating: 0, count: length - data.count)
+    }
+
+    private static func ccBlock(
+        algorithm: CCAlgorithm,
+        blockSize: Int,
         encrypting: Bool,
         options: CCOptions,
         key: Data,
         iv: Data?,
         input: Data
     ) -> Data? {
-        let outputCapacity = input.count + kCCBlockSizeAES128
+        let outputCapacity = input.count + blockSize
         var output = Data(repeating: 0, count: outputCapacity)
         var moved = 0
         let status = output.withUnsafeMutableBytes { outputBuffer in
@@ -68,7 +142,7 @@ enum PluginCrypto {
                         return iv.withUnsafeBytes { ivBuffer in
                             CCCrypt(
                                 encrypting ? CCOperation(kCCEncrypt) : CCOperation(kCCDecrypt),
-                                CCAlgorithm(kCCAlgorithmAES), options,
+                                algorithm, options,
                                 keyBuffer.baseAddress, key.count, ivBuffer.baseAddress,
                                 inputBuffer.baseAddress, input.count,
                                 outputBuffer.baseAddress, outputCapacity, &moved
@@ -77,7 +151,7 @@ enum PluginCrypto {
                     }
                     return CCCrypt(
                         encrypting ? CCOperation(kCCEncrypt) : CCOperation(kCCDecrypt),
-                        CCAlgorithm(kCCAlgorithmAES), options,
+                        algorithm, options,
                         keyBuffer.baseAddress, key.count, nil,
                         inputBuffer.baseAddress, input.count,
                         outputBuffer.baseAddress, outputCapacity, &moved

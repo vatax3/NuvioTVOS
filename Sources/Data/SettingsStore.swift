@@ -162,6 +162,8 @@ final class AppSettings {
     let trailers = TrailerSettingsStore()
     /// Per-title audio and subtitle memory, under upstream's `track_preference` keys.
     let trackPreference = TrackPreferenceStore()
+    /// Per-output-route audio delay memory, device-local like upstream's `AudioDelayRouteDataStore`.
+    let audioDelayRoutes = AudioDelayRouteStore()
 
     /// Fraction of a video that counts as watched — used by Continue Watching and episode ticks.
     /// While Simkl is the progress source, raised to where Simkl counts a watch, so the account and

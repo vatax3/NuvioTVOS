@@ -140,6 +140,9 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
     @State private var subtitleBeforeToggleOff: Int64?
     @State private var swallowsSubtitlesPress = false
     @State private var aspectFlashTask: Task<Void, Never>?
+    /// Route change observer + debounce task for `remember_audio_delay_per_device`.
+    @State private var audioDelayRouteObserver: NSObjectProtocol?
+    @State private var audioDelayRouteDebounce: Task<Void, Never>?
     /// Focus lands on Pause when the transport appears, and moves between the progress bar and
     /// the buttons from there — the same two stops the Android control row has.
     @FocusState private var controlFocus: ControlFocus?
@@ -272,6 +275,11 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
             aspectFlashTask?.cancel()
             focusRetry?.cancel()
             subtitleRestoreDeadline?.cancel()
+            audioDelayRouteDebounce?.cancel()
+            if let audioDelayRouteObserver {
+                PlaybackAudioSession.endObserving(audioDelayRouteObserver)
+            }
+            audioDelayRouteObserver = nil
             nowPlaying.unbind()
             persist(completed: false)
             engine.destroy()
@@ -281,7 +289,10 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
         .onChange(of: engine.subtitleTracks) { _, _ in restoreRememberedTracks() }
         // AetherEngine's session exists only once its native host does, which is after load:
         // re-binding then moves the card from the shared centres onto it.
-        .onChange(of: engine.hasRenderedFrame) { _, _ in bindNowPlaying() }
+        .onChange(of: engine.hasRenderedFrame) { _, rendered in
+            bindNowPlaying()
+            if rendered { applyStoredAudioDelayForCurrentRoute() }
+        }
         .onChange(of: engine.isLive) { _, _ in nowPlaying.unbind(); bindNowPlaying() }
         .onChange(of: engine.playbackSpeed) { _, _ in nowPlaying.update(engine: engine) }
         .onChange(of: engine.position) { previous, position in
@@ -311,6 +322,12 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
             bindNowPlaying()
             if paused { wakeControls() } else { scheduleHide() }
             onPlaybackState(paused, isStalled)
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(
+                    notification: .announcement,
+                    argument: paused ? L10n.text("player.paused", fallback: "Paused") : L10n.text("player.playing", fallback: "Playing")
+                )
+            }
         }
         // Derived, and reported from its initial value, because the events it replaces could
         // be missed entirely: mpv is started by the surface controller during the same body
@@ -486,6 +503,8 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
             }
         }
         restoreRememberedTracks()
+        applyStoredAudioDelayForCurrentRoute()
+        registerAudioDelayRouteObserver()
         bindNowPlaying()
         scheduleHide()
     }
@@ -968,7 +987,7 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
         }
 
         controlButton(
-            showsMoreActions ? "chevron.left" : "chevron.right",
+            showsMoreActions ? "chevron.backward" : "chevron.forward",
             label: showsMoreActions ? L10n.text("player.close_more_actions") : L10n.text("player.more_actions"),
             focus: .control("more")
         ) {
@@ -1011,7 +1030,9 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
             }
         }
         .accessibilityLabel(L10n.text("player.progress"))
-        .accessibilityValue(timecode(displayPosition))
+        .accessibilityValue(engine.duration > 0 ? "\(timecode(displayPosition)) / \(timecode(engine.duration))" : timecode(displayPosition))
+        // Playback timelines always advance left-to-right regardless of UI locale (upstream RTL rule).
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     /// While a scrub is pending the bar and the clock read the pending position, not mpv's —
@@ -1433,8 +1454,8 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
                     canDecrease: engine.audioDelay > -Engine.audioDelayLimit,
                     canIncrease: engine.audioDelay < Engine.audioDelayLimit,
                     requestsInitialFocus: engine.audioTracks.isEmpty,
-                    onDecrease: { engine.adjustAudioDelay(by: -0.025 * Double($0)) },
-                    onIncrease: { engine.adjustAudioDelay(by: 0.025 * Double($0)) }
+                    onDecrease: { adjustAudioDelay(by: -0.025 * Double($0)) },
+                    onIncrease: { adjustAudioDelay(by: 0.025 * Double($0)) }
                 )
 
                 PlayerRailStepper(
@@ -1449,6 +1470,39 @@ struct PlayerChrome<Engine: PlayerEngineSurface, Surface: View>: View {
                     onDecrease: { setAmplification(engine.amplificationDb - $0) },
                     onIncrease: { setAmplification(engine.amplificationDb + $0) }
                 )
+            }
+        }
+    }
+
+    private func adjustAudioDelay(by seconds: Double) {
+        engine.adjustAudioDelay(by: seconds)
+        if settings.player.rememberAudioDelayPerDevice {
+            let route = AudioOutputRoute.current()
+            settings.audioDelayRoutes.saveDelaySeconds(engine.audioDelay, for: route.key)
+        }
+        if UIAccessibility.isVoiceOverRunning {
+            UIAccessibility.post(notification: .announcement, argument: "\(L10n.text("player.audio_delay")) \(delayLabel(engine.audioDelay))")
+        }
+    }
+
+    private func applyStoredAudioDelayForCurrentRoute() {
+        guard settings.player.rememberAudioDelayPerDevice else { return }
+        let route = AudioOutputRoute.current()
+        let stored = settings.audioDelayRoutes.delaySeconds(for: route.key)
+        if abs(engine.audioDelay - stored) > 0.0005 {
+            engine.setAudioDelay(stored)
+        }
+    }
+
+    private func registerAudioDelayRouteObserver() {
+        guard audioDelayRouteObserver == nil else { return }
+        audioDelayRouteObserver = PlaybackAudioSession.observeRouteChanges {
+            audioDelayRouteDebounce?.cancel()
+            audioDelayRouteDebounce = Task { @MainActor in
+                // Coalesce rapid HDMI/Bluetooth route flapping (upstream AUDIO_ROUTE_CHANGE_DEBOUNCE_MS).
+                try? await Task.sleep(for: .milliseconds(700))
+                guard !Task.isCancelled else { return }
+                applyStoredAudioDelayForCurrentRoute()
             }
         }
     }

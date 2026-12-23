@@ -98,6 +98,7 @@ struct ProfileSelectionView: View {
             Text(L10n.text("profiles.whos_watching"))
                 .nuvioText(NuvioTextStyles.headline)
                 .foregroundStyle(colors.textPrimary)
+                .accessibilityAddTraits(.isHeader)
 
             Spacer().frame(height: NuvioTheme.spacing.xs)
 
@@ -149,6 +150,12 @@ struct ProfileSelectionView: View {
         }
         .buttonStyle(NuvioRowButtonStyle(cornerRadius: NuvioTheme.radii.lg))
         .focused($focusedProfileId, equals: profile.id)
+        .accessibilityLabel(
+            profile.isLocked
+                ? "\(profile.name), \(L10n.text("accessibility.locked", fallback: "Locked"))"
+                : profile.name
+        )
+        .accessibilityHint(L10n.text("profiles.hold_to_manage"))
         // Long press is the management gesture on Android; the same gesture is available here
         // rather than adding a button the official screen does not have. One flag for the whole
         // screen is enough — exactly one card holds focus at a time.
@@ -216,6 +223,9 @@ struct ProfileSelectionView: View {
                     }
                 }
                 .animation(NuvioMotion.quickTween, value: entry.count)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.text("profiles.enter_pin"))
+                .accessibilityValue("\(entry.count) / 4")
 
                 Spacer().frame(height: NuvioTheme.spacing.lg)
 

@@ -200,11 +200,14 @@ struct PlayerPauseOverlay: View {
                 }
                 .frame(height: dp(96), alignment: .leading)
                 .frame(minWidth: dp(100), maxWidth: dp(360), alignment: .leading)
+                .accessibilityLabel(request.title)
+                .accessibilityAddTraits(.isHeader)
             } else {
                 Text(request.title)
                     .nuvioText(NuvioTextStyles.headline)
                     .foregroundStyle(.white)
                     .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
             }
 
             if let metaLine = yearAndEpisodeLine {
@@ -233,6 +236,7 @@ struct PlayerPauseOverlay: View {
                     Text(L10n.text("player.pause_cast", fallback: "Cast"))
                         .nuvioText(NuvioTextStyles.metadata)
                         .foregroundStyle(.white.opacity(0.65))
+                        .accessibilityAddTraits(.isHeader)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: NuvioTheme.spacing.md) {
@@ -248,6 +252,9 @@ struct PlayerPauseOverlay: View {
                                         .padding(.vertical, dp(10))
                                 }
                                 .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary))
+                                .accessibilityLabel(
+                                    member.character?.nilIfBlank.map { "\(member.name), \($0)" } ?? member.name
+                                )
                             }
                         }
                         .padding(.vertical, dp(6))
@@ -272,7 +279,7 @@ private struct PauseCastDetailView: View {
         VStack(alignment: .leading, spacing: NuvioTheme.spacing.xl) {
             Button(action: onBack) {
                 HStack(spacing: NuvioTheme.spacing.sm) {
-                    Image(systemName: "chevron.left")
+                    Image(systemName: "chevron.backward")
                     Text(L10n.text("player.pause_back_to_details", fallback: "Back to details"))
                 }
                 .nuvioText(NuvioTextStyles.button)

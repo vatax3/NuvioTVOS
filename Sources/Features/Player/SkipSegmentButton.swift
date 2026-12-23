@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The tvOS equivalent of NuvioTV's temporary Skip Intro card.
 ///
@@ -107,5 +108,10 @@ struct SkipSegmentButton: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(label)
         .accessibilityHint("Skips to \(Int(segment.end / 60)) minutes \(Int(segment.end) % 60) seconds")
+        .onAppear {
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: label)
+            }
+        }
     }
 }

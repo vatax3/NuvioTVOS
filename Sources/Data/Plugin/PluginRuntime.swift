@@ -210,10 +210,9 @@ actor PluginRuntime {
         if (typeof globalThis.self === 'undefined') globalThis.self = globalThis;
         if (typeof globalThis.module === 'undefined') globalThis.module = { exports: {} };
         if (typeof globalThis.exports === 'undefined') globalThis.exports = globalThis.module.exports;
-        // Android bundles crypto-js. The native bridge supplies the commonly-used subset:
-        // WordArray encoders, MD5/SHA hashes and HMACs, PBKDF2, and AES CBC/ECB/GCM. Keeping the
-        // primitives native avoids shipping a large JavaScript cipher implementation on tvOS;
-        // uncommon legacy algorithms below fail explicitly instead of returning corrupt bytes.
+        // Android bundles crypto-js. The native bridge supplies the full cipher & hash subset:
+        // WordArray encoders, MD5/SHA hashes and HMACs, PBKDF2, AES CBC/ECB/GCM, DES, and TripleDES.
+        // Keeping the primitives native avoids shipping a large JavaScript cipher implementation.
         if (typeof globalThis.CryptoJS === 'undefined') {
             function NuvioWordArray(base64) {
                 this.__nuvio_base64 = base64 || '';
@@ -335,50 +334,50 @@ actor PluginRuntime {
                 var iterations = Math.max(1, Number(options.iterations) || 1000);
                 return wordArray(__crypto_pbkdf2(bytes(password), bytes(salt), iterations, keySize * 4, algorithmName(options.hasher)));
             };
-            NuvioCrypto.AES = {
-                encrypt: function(message, key, options) {
-                    options = options || {};
-                    var salt, keyBytes, ivBytes;
-                    if (typeof key === 'string') {
-                        salt = options.salt || NuvioCrypto.lib.WordArray.random(8);
-                        var derived = evpKdf(wordArray(__crypto_utf8_to_base64(key)), salt, 32, 16);
-                        keyBytes = derived.key;
-                        ivBytes = options.iv || derived.iv;
-                    } else {
-                        keyBytes = key;
-                        ivBytes = options.iv || wordArray('');
+            function blockCipher(nativeFn, keySize, ivSize) {
+                return {
+                    encrypt: function(message, key, options) {
+                        options = options || {};
+                        var salt, keyBytes, ivBytes;
+                        if (typeof key === 'string') {
+                            salt = options.salt || NuvioCrypto.lib.WordArray.random(8);
+                            var derived = evpKdf(wordArray(__crypto_utf8_to_base64(key)), salt, keySize, ivSize);
+                            keyBytes = derived.key;
+                            ivBytes = options.iv || derived.iv;
+                        } else {
+                            keyBytes = key;
+                            ivBytes = options.iv || wordArray('');
+                        }
+                        var mode = options.mode || NuvioCrypto.mode.CBC;
+                        if (options.padding === NuvioCrypto.pad.NoPadding) mode += '-NoPadding';
+                        return cipherParams(
+                            wordArray(nativeFn(true, mode, bytes(keyBytes), bytes(ivBytes), bytes(message))),
+                            keyBytes, ivBytes, salt, mode
+                        );
+                    },
+                    decrypt: function(cipher, key, options) {
+                        options = options || {};
+                        var params = typeof cipher === 'string' ? NuvioCrypto.format.OpenSSL.parse(cipher) : cipher;
+                        var salt, keyBytes, ivBytes;
+                        if (typeof key === 'string') {
+                            salt = options.salt || params.salt;
+                            if (!salt) throw new Error('Passphrase ciphertext has no OpenSSL salt');
+                            var derived = evpKdf(wordArray(__crypto_utf8_to_base64(key)), salt, keySize, ivSize);
+                            keyBytes = derived.key;
+                            ivBytes = options.iv || derived.iv;
+                        } else {
+                            keyBytes = key;
+                            ivBytes = options.iv || wordArray('');
+                        }
+                        var mode = options.mode || NuvioCrypto.mode.CBC;
+                        if (options.padding === NuvioCrypto.pad.NoPadding) mode += '-NoPadding';
+                        return wordArray(nativeFn(false, mode, bytes(keyBytes), bytes(ivBytes), bytes(params.ciphertext || params)));
                     }
-                    var mode = options.mode || NuvioCrypto.mode.CBC;
-                    if (options.padding === NuvioCrypto.pad.NoPadding) mode += '-NoPadding';
-                    return cipherParams(
-                        wordArray(__crypto_aes(true, mode, bytes(keyBytes), bytes(ivBytes), bytes(message))),
-                        keyBytes, ivBytes, salt, mode
-                    );
-                },
-                decrypt: function(cipher, key, options) {
-                    options = options || {};
-                    var params = typeof cipher === 'string' ? NuvioCrypto.format.OpenSSL.parse(cipher) : cipher;
-                    var salt, keyBytes, ivBytes;
-                    if (typeof key === 'string') {
-                        salt = options.salt || params.salt;
-                        if (!salt) throw new Error('AES passphrase ciphertext has no OpenSSL salt');
-                        var derived = evpKdf(wordArray(__crypto_utf8_to_base64(key)), salt, 32, 16);
-                        keyBytes = derived.key;
-                        ivBytes = options.iv || derived.iv;
-                    } else {
-                        keyBytes = key;
-                        ivBytes = options.iv || wordArray('');
-                    }
-                    var mode = options.mode || NuvioCrypto.mode.CBC;
-                    if (options.padding === NuvioCrypto.pad.NoPadding) mode += '-NoPadding';
-                    return wordArray(__crypto_aes(false, mode, bytes(keyBytes), bytes(ivBytes), bytes(params.ciphertext || params)));
-                }
-            };
-            function cipherUnavailable() {
-                throw new Error('This legacy cipher is not available in the tvOS plugin runtime');
+                };
             }
-            NuvioCrypto.DES = { encrypt: cipherUnavailable, decrypt: cipherUnavailable };
-            NuvioCrypto.TripleDES = { encrypt: cipherUnavailable, decrypt: cipherUnavailable };
+            NuvioCrypto.AES = blockCipher(__crypto_aes, 32, 16);
+            NuvioCrypto.DES = blockCipher(__crypto_des, 8, 8);
+            NuvioCrypto.TripleDES = blockCipher(__crypto_3des, 24, 8);
             globalThis.CryptoJS = NuvioCrypto;
         }
         if (typeof globalThis.require === 'undefined') {
@@ -796,6 +795,28 @@ private final class PluginBridge {
             )?.base64EncodedString() ?? ""
         }
         context.setObject(aes, forKeyedSubscript: "__crypto_aes" as NSString)
+
+        let des: @convention(block) (Bool, String, String, String, String) -> String = {
+            encrypting, mode, keyBase64, ivBase64, inputBase64 in
+            let key = Data(base64Encoded: keyBase64, options: .ignoreUnknownCharacters) ?? Data()
+            let iv = Data(base64Encoded: ivBase64, options: .ignoreUnknownCharacters) ?? Data()
+            let input = Data(base64Encoded: inputBase64, options: .ignoreUnknownCharacters) ?? Data()
+            return PluginCrypto.des(
+                encrypting: encrypting, mode: mode, key: key, iv: iv, input: input
+            )?.base64EncodedString() ?? ""
+        }
+        context.setObject(des, forKeyedSubscript: "__crypto_des" as NSString)
+
+        let tripleDES: @convention(block) (Bool, String, String, String, String) -> String = {
+            encrypting, mode, keyBase64, ivBase64, inputBase64 in
+            let key = Data(base64Encoded: keyBase64, options: .ignoreUnknownCharacters) ?? Data()
+            let iv = Data(base64Encoded: ivBase64, options: .ignoreUnknownCharacters) ?? Data()
+            let input = Data(base64Encoded: inputBase64, options: .ignoreUnknownCharacters) ?? Data()
+            return PluginCrypto.tripleDES(
+                encrypting: encrypting, mode: mode, key: key, iv: iv, input: input
+            )?.base64EncodedString() ?? ""
+        }
+        context.setObject(tripleDES, forKeyedSubscript: "__crypto_3des" as NSString)
     }
 
     private static func digest(algorithm: String, message: Data, key: Data) -> Data? {
