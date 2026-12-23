@@ -100,16 +100,16 @@ independent on purpose.
 | --- | --- |
 | Shell | Modern floating pill that blooms into the glass sidebar panel on D-pad Left, or a hidden sidebar for full-width content; classic always-open rail as an option |
 | Home | All three layouts — Modern (full-bleed hero), Classic, Grid |
-| Detail | Hero + actions, seasons/episodes (with optional season posters), cast, networks/studios, collections, comments, More like this |
+| Detail | Hero + actions (including personal 1–10 viewer ratings), seasons/episodes (with optional season posters), cast, networks/studios, collections, comments, More like this |
 | Cast | Person photo, biography and filmography (TMDB) |
 | Browse | Paged TMDB listings for a network or studio |
-| Streams | Grouped per addon and per scraper, quality/HDR/codec/size/seeder chips, debrid cache state, resume progress for what you are part-way through |
-| Player | Resume, progress persistence, per-stream proxy headers, the Now Playing card and remote commands (iPhone Remote, Bluetooth controllers) on every engine, external subtitles, auto-play chaining, falling back to the next matching source when an auto-selected one fails, refreshing expired links, chapters on request, and badges for what is actually playing when a badge pack is installed |
+| Streams | Grouped per addon, per scraper and per personal media server, quality/HDR/codec/size/seeder chips, debrid cache state, resume progress for what you are part-way through |
+| Player | Resume, progress persistence, per-stream proxy headers, automatic 428/403 non-browser User-Agent fallback on libmpv, per-output-device audio delay memory, pause screen with title logo, synopsis and focusable cast row, the Now Playing card and remote commands (iPhone Remote, Bluetooth controllers) on every engine, external subtitles, auto-play chaining, falling back to the next matching source when an auto-selected one fails, refreshing expired links, chapters on request, and badges for what is actually playing when a badge pack is installed |
 | Comments | Trakt comments and reviews, spoilers hidden until revealed |
-| Search | Debounced fan-out across every search-capable catalog |
+| Search | Debounced fan-out across every search-capable catalog and enabled media server |
 | Discover | Browse any catalog by type and genre, standalone or folded into Search |
 | Library | Saved titles, Continue Watching and collections |
-| Settings | 12 sections: Addons, Appearance, Layout, Playback, Debrid, Plugins, Tracking, Metadata, Extras, Profiles, Experience, About |
+| Settings | Account, Profiles, Watch party, Appearance (38 languages + RTL), Layout, Content & Discovery, Playback, Integrations, Media servers, Tracking, Advanced, About |
 
 Signature behaviours are preserved, including the **focus-hold poster expansion** (a card held in
 focus for the configured delay widens to `height × 16/9` and reveals its backdrop, logo and
@@ -127,13 +127,20 @@ metadata) and the marquee-on-focus card titles.
   magnet → HTTP resolution with file selection. ClearKey-protected DASH and MP4 streams play on
   the mpv engine when the addon supplies the keys. The stream filter engine parses resolution,
   quality, HDR/DV, audio format and channels, encode, language, release group, size and seeders,
-  then applies the required/excluded/preferred matrix, per-bucket caps and ranked sorting.
-- **Tracking** — three accounts, any of which can be the source for your library and your watch
-  progress: Trakt (device-code OAuth, scrobbling, progress and collection sources, comments),
-  Simkl (PIN auth, library lists, remote resume points, start/pause/stop scrobbling with a watched
-  threshold of your own, or the end credits when IntroDB knows them, and rewatch sessions on Pro
-  and VIP accounts) and MDBList
-  (device-code OAuth, watchlist and static lists, resume points, watched marks and scrobbling).
+  then applies the required/excluded/preferred matrix, per-bucket caps and ranked sorting. Custom
+  stream name/description templates can also be applied to personal media-server results.
+- **Media servers** — Jellyfin, Emby, Plex (PIN sign-in via `plex.tv/link` and parallel local/remote/relay
+  discovery) and Silo (`/api/v2`, device-code or password login with profile/PIN selection): home
+  shelves, search, native `srv1:` details, automatic Stremio title matching, direct playback with
+  sidecar subtitles, live playback/watched reporting, Keychain credential storage, and automatic
+  Nuvio account sync (`sync_pull_media_servers` / `sync_push_media_servers`).
+- **Tracking & ratings** — three accounts, any of which can be the source for your library, your
+  watch progress, and your personal 1–10 ratings: Trakt (device-code OAuth, scrobbling, progress
+  and collection sources, comments, ratings), Simkl (PIN auth, library lists, remote resume points,
+  start/pause/stop scrobbling with a watched threshold of your own, or the end credits when
+  IntroDB knows them, rewatch sessions on Pro and VIP accounts, and ratings) and MDBList
+  (device-code OAuth, watchlist and static lists, resume points, watched marks, v2 scrobbling and
+  ratings).
 - **Metadata** — TMDB enrichment (artwork, logos, cast, certifications, recommendations, networks,
   studios) on the detail page and the Home hero, MDBList aggregated ratings in the viewer's order, on the detail page and optionally the
   Home hero — from a pasted API key, or from a connected account when there is none — and intro, recap and outro segments from IntroDB, AniSkip and Anime-Skip,
@@ -169,6 +176,10 @@ metadata) and the marquee-on-focus card titles.
   keys the Android app keeps per device stay on each device here too. Watch progress resolves per
   item by which device watched it most recently; library removals are tombstoned and pushed
   before the pull so a deletion cannot be undone by the next sync.
+- **Localisation, RTL & accessibility** — all 38 interface languages from NuvioTV Android (switchable
+  in place without relaunching), right-to-left layout mirroring for Arabic and Hebrew (with
+  left-to-right preservation for playback timelines, PIN keypads and pairing codes), script-based
+  text direction helpers, and app-wide VoiceOver labels, traits and playback announcements.
 - **Watch parties** — watch the same thing in step with other people, each on their own
   television, through the same Nuvio backend the Android app uses: a Phoenix channel over a
   WebSocket for positions, pauses and presence, with upstream's drift correction ported exactly —
@@ -325,7 +336,7 @@ Sources/
   Data/           Stremio client, addon/library/settings stores
   Features/       Shell, Home, Search, Library, Detail, Streams, Player, Settings
   Support/        Image loading, tolerant JSON, disk persistence
-Resources/        Inter / DM Sans / Open Sans variable fonts, brand marks
+Resources/        38 .lproj localisation tables, Inter / DM Sans / Open Sans variable fonts, brand marks
 ```
 
 ## Licence
