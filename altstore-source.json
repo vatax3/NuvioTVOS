@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.86",
+          "buildVersion": "88",
+          "date": "2026-12-23",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **38 interface languages and right-to-left (RTL) layout.** All 36 additional languages from the Android TV app are now bundled alongside English and French under *Settings → Appearance → Language*, with full RTL layout mirroring for Arabic and Hebrew (including sidebar navigation, directional chevrons, and left-to-right preservation for playback timelines, PIN keypads, and pairing codes).\n- **Per-device audio delay memory.** Enabling *Remember audio delay per device* in *Settings → Playback → Audio* stores and restores the audio sync offset separately for each output route (such as HDMI/eARC receivers versus AirPods or Bluetooth speakers) on playback start and route changes.\n- **Debrid stream templates for media servers.** Enabling *Format media server results* in *Settings → Integrations → Debrid* applies custom stream name and description templates to Jellyfin, Emby, Plex, and Silo sources, synced across devices.\n- **428/403 User-Agent fallback in libmpv.** When an addon supplies a browser (`Mozilla/...`) User-Agent and the stream host rejects it with HTTP 428 or 403, playback retries automatically with a non-browser User-Agent and remembers the host for the remainder of the session.\n- **CryptoJS DES and TripleDES support.** The plugin runtime now implements native DES and TripleDES (CBC/ECB, PKCS7/NoPadding, 2-key and 3-key) alongside AES, PBKDF2, and SHA/MD5 hashes.\n\n### Changed\n- **VoiceOver accessibility pass.** Added VoiceOver labels, toggle values, header and selection traits, grouped media and stream cards, stepper/reorder controls, and live playback announcements across navigation, settings, profiles, details, streams, and the player.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.86/Nuvio-1.0.86-tvOS-unsigned.ipa",
+          "size": 44311988,
+          "minOSVersion": "18.0",
+          "sha256": "00b2130254288b08d81bb2dfc327d31ca91b37178d8d34638e44905624101702"
+        },
+        {
           "version": "1.0.85",
           "buildVersion": "87",
           "date": "2026-12-21",
@@ -776,11 +786,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.85",
-      "versionDate": "2026-12-21",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Changed\n- **Settings rail order**: Reordered the Settings sidebar to match the Android TV app (`Playback` before `Integrations`, `Tracking` before `Advanced`).\n- **Details hero action row**: Made secondary action buttons (Shuffle, Watched, Rate, Comments, Trailer) compact icon pills — with Rate expanding to show the numeric score once rated — so the full row fits cleanly without overflowing while keeping VoiceOver labels.\n\n### Fixed\n- **Details localisation**: Localised the remaining hardcoded English labels on the Details screen (`Networks`, `Studios`, `Comments`, `Trailer`, `Episodes`, `Cast`, and season count).",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.85/Nuvio-1.0.85-tvOS-unsigned.ipa",
-      "size": 42483437,
+      "version": "1.0.86",
+      "versionDate": "2026-12-23",
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **38 interface languages and right-to-left (RTL) layout.** All 36 additional languages from the Android TV app are now bundled alongside English and French under *Settings → Appearance → Language*, with full RTL layout mirroring for Arabic and Hebrew (including sidebar navigation, directional chevrons, and left-to-right preservation for playback timelines, PIN keypads, and pairing codes).\n- **Per-device audio delay memory.** Enabling *Remember audio delay per device* in *Settings → Playback → Audio* stores and restores the audio sync offset separately for each output route (such as HDMI/eARC receivers versus AirPods or Bluetooth speakers) on playback start and route changes.\n- **Debrid stream templates for media servers.** Enabling *Format media server results* in *Settings → Integrations → Debrid* applies custom stream name and description templates to Jellyfin, Emby, Plex, and Silo sources, synced across devices.\n- **428/403 User-Agent fallback in libmpv.** When an addon supplies a browser (`Mozilla/...`) User-Agent and the stream host rejects it with HTTP 428 or 403, playback retries automatically with a non-browser User-Agent and remembers the host for the remainder of the session.\n- **CryptoJS DES and TripleDES support.** The plugin runtime now implements native DES and TripleDES (CBC/ECB, PKCS7/NoPadding, 2-key and 3-key) alongside AES, PBKDF2, and SHA/MD5 hashes.\n\n### Changed\n- **VoiceOver accessibility pass.** Added VoiceOver labels, toggle values, header and selection traits, grouped media and stream cards, stepper/reorder controls, and live playback announcements across navigation, settings, profiles, details, streams, and the player.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.86/Nuvio-1.0.86-tvOS-unsigned.ipa",
+      "size": 44311988,
       "minOSVersion": "18.0"
     }
   ],
