@@ -27,3 +27,6 @@ Packages/*/.build/
 # Local agent tooling (skills, settings) — kept out of the repository
 .agents/
 .claude/
+
+# Also ignore a symlinked Vendor checkout in worktrees
+Vendor
