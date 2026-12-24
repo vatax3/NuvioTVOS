@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.88",
+          "buildVersion": "90",
+          "date": "2026-12-24",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.10](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.10).\n\n### Added\n- **Stable and Beta update channels (notifications).** Settings → About now includes an Updates card with a Stable / Beta channel picker, an Automatic update banner toggle, and a manual Check for updates action. Stable follows the AltStore sideloading feed; Beta follows GitHub Releases (including prereleases) with a fallback to the sideloading feed.\n- **Launch update notification.** When a newer build is available on the selected channel, Nuvio displays a dismissible notification at launch (never during playback) with options to open About for release notes, ignore that version, or dismiss until the next launch. Sideloaded tvOS apps cannot install updates automatically, so notifications remain informational only.\n\n### Changed\n- **Semantic version comparison.** Update checks now parse full SemVer prerelease identifiers (`1.0.88-beta.2` < `1.0.88-beta.10` < `1.0.88-rc.1` < `1.0.88`) and mark prerelease cards with a Beta badge in About.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.88/Nuvio-1.0.88-tvOS-unsigned.ipa",
+          "size": 44368872,
+          "minOSVersion": "18.0",
+          "sha256": "8a4b991517c0a4a3412b5e31a35e33e573324b2e34b3eb95e8c11c20d3df86a2"
+        },
+        {
           "version": "1.0.87",
           "buildVersion": "89",
           "date": "2026-12-24",
@@ -796,11 +806,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.87",
+      "version": "1.0.88",
       "versionDate": "2026-12-24",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.10](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.10).\n\n### Added\n- **Add-on trailer descriptions.** Trailer cards on the detail screen now display the description supplied by add-ons (when distinct from the trailer title).\n\n### Changed\n- **Chapter-based skip detection.** Opening and ending chapter matching now recognises numbered titles with song names (such as `OP 1 - Song` or `ED 2: Theme`), and end-credits chapters up to 15 minutes long are accepted.\n- **Interlaced frame-rate matching.** Interlaced 25 and 29.97/30 fps streams on libmpv now request 50 and 59.94/60 Hz display modes so deinterlaced playback does not drop every second field.\n- **Plugin User-Agent.** Plugin repository and runtime requests now identify with `NuvioTV/<version>`, matching the Android TV app.\n\n### Fixed\n- **Detail screen Next Up anchor.** A newer completed episode now supersedes an older abandoned in-progress episode on the detail screen's Play action, matching Continue Watching.\n- **QR sign-in layout for long translations.** Tightened spacing and enabled multi-line button labels so the Refresh and Back actions remain visible when localised instructions wrap.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.87/Nuvio-1.0.87-tvOS-unsigned.ipa",
-      "size": 44316750,
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.10](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.10).\n\n### Added\n- **Stable and Beta update channels (notifications).** Settings → About now includes an Updates card with a Stable / Beta channel picker, an Automatic update banner toggle, and a manual Check for updates action. Stable follows the AltStore sideloading feed; Beta follows GitHub Releases (including prereleases) with a fallback to the sideloading feed.\n- **Launch update notification.** When a newer build is available on the selected channel, Nuvio displays a dismissible notification at launch (never during playback) with options to open About for release notes, ignore that version, or dismiss until the next launch. Sideloaded tvOS apps cannot install updates automatically, so notifications remain informational only.\n\n### Changed\n- **Semantic version comparison.** Update checks now parse full SemVer prerelease identifiers (`1.0.88-beta.2` < `1.0.88-beta.10` < `1.0.88-rc.1` < `1.0.88`) and mark prerelease cards with a Beta badge in About.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.88/Nuvio-1.0.88-tvOS-unsigned.ipa",
+      "size": 44368872,
       "minOSVersion": "18.0"
     }
   ],
