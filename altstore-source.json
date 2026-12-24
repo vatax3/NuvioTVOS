@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.87",
+          "buildVersion": "89",
+          "date": "2026-12-24",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.10](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.10).\n\n### Added\n- **Add-on trailer descriptions.** Trailer cards on the detail screen now display the description supplied by add-ons (when distinct from the trailer title).\n\n### Changed\n- **Chapter-based skip detection.** Opening and ending chapter matching now recognises numbered titles with song names (such as `OP 1 - Song` or `ED 2: Theme`), and end-credits chapters up to 15 minutes long are accepted.\n- **Interlaced frame-rate matching.** Interlaced 25 and 29.97/30 fps streams on libmpv now request 50 and 59.94/60 Hz display modes so deinterlaced playback does not drop every second field.\n- **Plugin User-Agent.** Plugin repository and runtime requests now identify with `NuvioTV/<version>`, matching the Android TV app.\n\n### Fixed\n- **Detail screen Next Up anchor.** A newer completed episode now supersedes an older abandoned in-progress episode on the detail screen's Play action, matching Continue Watching.\n- **QR sign-in layout for long translations.** Tightened spacing and enabled multi-line button labels so the Refresh and Back actions remain visible when localised instructions wrap.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.87/Nuvio-1.0.87-tvOS-unsigned.ipa",
+          "size": 44316750,
+          "minOSVersion": "18.0",
+          "sha256": "4ba13b04412db17d9fabb6632dfbb1633dea7e4c1c1148ccea3f1b4d56e4bb70"
+        },
+        {
           "version": "1.0.86",
           "buildVersion": "88",
           "date": "2026-12-23",
@@ -786,11 +796,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.86",
-      "versionDate": "2026-12-23",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.9](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.9).\n\n### Added\n- **38 interface languages and right-to-left (RTL) layout.** All 36 additional languages from the Android TV app are now bundled alongside English and French under *Settings → Appearance → Language*, with full RTL layout mirroring for Arabic and Hebrew (including sidebar navigation, directional chevrons, and left-to-right preservation for playback timelines, PIN keypads, and pairing codes).\n- **Per-device audio delay memory.** Enabling *Remember audio delay per device* in *Settings → Playback → Audio* stores and restores the audio sync offset separately for each output route (such as HDMI/eARC receivers versus AirPods or Bluetooth speakers) on playback start and route changes.\n- **Debrid stream templates for media servers.** Enabling *Format media server results* in *Settings → Integrations → Debrid* applies custom stream name and description templates to Jellyfin, Emby, Plex, and Silo sources, synced across devices.\n- **428/403 User-Agent fallback in libmpv.** When an addon supplies a browser (`Mozilla/...`) User-Agent and the stream host rejects it with HTTP 428 or 403, playback retries automatically with a non-browser User-Agent and remembers the host for the remainder of the session.\n- **CryptoJS DES and TripleDES support.** The plugin runtime now implements native DES and TripleDES (CBC/ECB, PKCS7/NoPadding, 2-key and 3-key) alongside AES, PBKDF2, and SHA/MD5 hashes.\n\n### Changed\n- **VoiceOver accessibility pass.** Added VoiceOver labels, toggle values, header and selection traits, grouped media and stream cards, stepper/reorder controls, and live playback announcements across navigation, settings, profiles, details, streams, and the player.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.86/Nuvio-1.0.86-tvOS-unsigned.ipa",
-      "size": 44311988,
+      "version": "1.0.87",
+      "versionDate": "2026-12-24",
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.10](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.10).\n\n### Added\n- **Add-on trailer descriptions.** Trailer cards on the detail screen now display the description supplied by add-ons (when distinct from the trailer title).\n\n### Changed\n- **Chapter-based skip detection.** Opening and ending chapter matching now recognises numbered titles with song names (such as `OP 1 - Song` or `ED 2: Theme`), and end-credits chapters up to 15 minutes long are accepted.\n- **Interlaced frame-rate matching.** Interlaced 25 and 29.97/30 fps streams on libmpv now request 50 and 59.94/60 Hz display modes so deinterlaced playback does not drop every second field.\n- **Plugin User-Agent.** Plugin repository and runtime requests now identify with `NuvioTV/<version>`, matching the Android TV app.\n\n### Fixed\n- **Detail screen Next Up anchor.** A newer completed episode now supersedes an older abandoned in-progress episode on the detail screen's Play action, matching Continue Watching.\n- **QR sign-in layout for long translations.** Tightened spacing and enabled multi-line button labels so the Refresh and Back actions remain visible when localised instructions wrap.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.87/Nuvio-1.0.87-tvOS-unsigned.ipa",
+      "size": 44316750,
       "minOSVersion": "18.0"
     }
   ],
