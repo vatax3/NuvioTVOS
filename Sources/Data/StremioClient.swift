@@ -217,6 +217,7 @@ struct MetaTrailerDTO: Decodable {
     var url: String?
     var title: String?
     var thumbnail: String?
+    var description: String?
 }
 
 struct MetaBehaviorHintsDTO: Decodable {
@@ -230,6 +231,7 @@ struct TrailerStreamDTO: Decodable {
     var title: String?
     var name: String?
     var thumbnail: String?
+    var description: String?
 }
 
 struct MetaPreviewDTO: Decodable {
@@ -950,14 +952,52 @@ enum StremioMapper {
         )
     }
 
-    /// Upstream's direct trailers (1.2.0-beta.6): `meta.trailers` and `meta.trailerStreams`
-    /// entries with an http(s) `url` and no YouTube id, as `MetaTrailer`s to play in the app.
+    /// Upstream's direct trailers (1.2.0-beta.6) + trailer descriptions (1.2.0-beta.10, 6f3fdde9d):
+    /// `meta.trailers` and `meta.trailerStreams` entries with an http(s) `url` and no YouTube id,
+    /// plus descriptions carried onto trailer cards (suppressed when identical to the title).
     static func trailers(trailers: [MetaTrailerDTO]?, streams: [TrailerStreamDTO]?) -> [MetaTrailer] {
-        var list = (trailers ?? []).map(trailer)
+        var streamNamesByYtId: [String: String] = [:]
+        var streamDescriptionsByYtId: [String: String] = [:]
+        for stream in streams ?? [] {
+            guard let ytId = stream.ytId?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank else { continue }
+            if streamNamesByYtId[ytId] == nil,
+               let name = (stream.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                    ?? stream.name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                    ?? stream.description?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank) {
+                streamNamesByYtId[ytId] = name
+            }
+            if streamDescriptionsByYtId[ytId] == nil,
+               let desc = stream.description?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank {
+                streamDescriptionsByYtId[ytId] = desc
+            }
+        }
+
+        var list: [MetaTrailer] = (trailers ?? []).map { dto in
+            var item = trailer(from: dto)
+            let ytId = item.ytId?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                ?? item.source?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+            let resolvedName = item.name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                ?? dto.description?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                ?? ytId.flatMap { streamNamesByYtId[$0] }
+            let rawDescription = dto.description?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                ?? ytId.flatMap { streamDescriptionsByYtId[$0] }
+            item.name = resolvedName
+            item.description = rawDescription.flatMap { $0 == resolvedName ? nil : $0 }
+            return item
+        }
         let known = Set(list.compactMap(\.url))
         for stream in streams ?? [] where stream.ytId?.nilIfBlank == nil {
             guard let url = directTrailerURL(stream.url), !known.contains(url) else { continue }
-            list.append(MetaTrailer(name: stream.title ?? stream.name, url: url, thumbnail: stream.thumbnail))
+            let resolvedName = stream.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                ?? stream.name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+                ?? stream.description?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+            let rawDescription = stream.description?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+            list.append(MetaTrailer(
+                name: resolvedName,
+                url: url,
+                thumbnail: stream.thumbnail,
+                description: rawDescription.flatMap { $0 == resolvedName ? nil : $0 }
+            ))
         }
         return list
     }

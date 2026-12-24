@@ -10,17 +10,20 @@ enum ChapterSkipSegments {
     /// Shorter than this is a chapter marker, not a sequence; longer is a whole act titled badly.
     static let minimumLength: Double = 5
     static let maximumLength: Double = 240
+    /// Movie and long-form end credits can run well past four minutes (upstream `MAX_CREDITS_DURATION_SEC`).
+    static let maximumCreditsLength: Double = 900
 
-    enum Category: Equatable { case opening, ending, recap, intro, postCredits }
+    enum Category: Equatable { case opening, ending, credits, recap, intro, postCredits }
 
     private static func pattern(_ source: String) -> NSRegularExpression {
         // The patterns are literals; a failure here is a programming error caught by the tests.
         try! NSRegularExpression(pattern: source, options: [.caseInsensitive])
     }
 
+    private static let songSuffix = #"(\s*[-:|("\u2013\u2014]\s*.*)?"#
     private static let postCredits = pattern(#"(post|mid|after)[\s-]credits"#)
-    private static let opening = pattern(#"^\s*(op(ening)?)(\s*(credits|theme))?\s*\d*\s*$"#)
-    private static let ending = pattern(#"^\s*(ed|ending)(\s*(credits|theme))?\s*\d*\s*$"#)
+    private static let opening = pattern(#"^\s*(op(ening)?)(\s*(credits|theme))?\s*\d*"# + songSuffix + #"\s*$"#)
+    private static let ending = pattern(#"^\s*(ed|ending)(\s*(credits|theme))?\s*\d*"# + songSuffix + #"\s*$"#)
     private static let credits = pattern(#"^\s*(end|closing)?\s*credits\s*$"#)
     private static let recap = pattern(#"^\s*(recap|previously(\s+on.*)?)\s*$"#)
     private static let intro = pattern(#"^\s*intro\s*$"#)
@@ -36,7 +39,8 @@ enum ChapterSkipSegments {
         else { return nil }
         if matches(postCredits, title) { return .postCredits }
         if matches(opening, title) { return .opening }
-        if matches(ending, title) || matches(credits, title) { return .ending }
+        if matches(ending, title) { return .ending }
+        if matches(credits, title) { return .credits }
         if matches(recap, title) { return .recap }
         if matches(intro, title) { return .intro }
         return nil
@@ -60,14 +64,15 @@ enum ChapterSkipSegments {
         let hasOpening = spans.contains { $0.0 == .opening }
         return spans.compactMap { category, start, end in
             let length = end - start
-            guard length >= minimumLength, length <= maximumLength else { return nil }
+            let maxAllowed = category == .credits ? maximumCreditsLength : maximumLength
+            guard length >= minimumLength, length <= maxAllowed else { return nil }
             let kind: SkipSegment.Kind
             switch category {
             case .opening: kind = .intro
             case .intro:
                 guard !hasOpening else { return nil }
                 kind = .intro
-            case .ending: kind = .outro
+            case .ending, .credits: kind = .outro
             case .recap: kind = .recap
             case .postCredits: return nil
             }

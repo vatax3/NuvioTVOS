@@ -100,8 +100,10 @@ struct AuthQrSignInView: View {
             Text(L10n.text("settings.qr_signin.title", fallback: "Account Login"))
                 .font(.system(size: sp(30), weight: .semibold))
                 .foregroundStyle(colors.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
-            Spacer().frame(height: dp(10))
+            Spacer().frame(height: dp(8))
 
             Text(instruction)
                 .font(.system(size: sp(15)))
@@ -109,11 +111,11 @@ struct AuthQrSignInView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Spacer().frame(height: dp(28))
+            Spacer().frame(height: dp(18))
 
             codeBlock
 
-            Spacer().frame(height: dp(28))
+            Spacer().frame(height: dp(18))
 
             actions
 
@@ -155,6 +157,7 @@ struct AuthQrSignInView: View {
                     .nuvioText(NuvioTextStyles.bodyCompact)
                     .foregroundStyle(colors.textPrimary)
                     .monospaced()
+                    .environment(\.layoutDirection, .leftToRight)
 
                 Spacer().frame(height: dp(6))
 
@@ -193,7 +196,7 @@ struct AuthQrSignInView: View {
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                .frame(width: dp(206) - dp(16), height: dp(206) - dp(16))
+                .frame(width: dp(188) - dp(16), height: dp(188) - dp(16))
                 .padding(dp(8))
                 .background {
                     RoundedRectangle(cornerRadius: dp(8), style: .continuous).fill(.white)
@@ -217,23 +220,35 @@ struct AuthQrSignInView: View {
                     .multilineTextAlignment(.center)
                     .padding(NuvioTheme.spacing.md)
             }
-            .frame(width: dp(206), height: dp(206))
+            .frame(width: dp(188), height: dp(188))
     }
 
     // MARK: Actions
 
     private var actions: some View {
         HStack(spacing: NuvioTheme.spacing.md) {
-            Button(refreshLabel) {
+            Button {
                 account.cancelLogin()
                 account.startTvLogin(deviceName: deviceName)
+            } label: {
+                Text(refreshLabel)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .buttonStyle(NuvioRowButtonStyle(cornerRadius: dp(16)))
             .disabled(isBusy)
             .opacity(isBusy ? NuvioTheme.effects.disabledAlpha : 1)
 
-            Button(L10n.text("settings.qr_signin.back", fallback: "Back")) { dismiss() }
-                .buttonStyle(NuvioRowButtonStyle(cornerRadius: dp(16)))
+            Button {
+                dismiss()
+            } label: {
+                Text(L10n.text("settings.qr_signin.back", fallback: "Back"))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .buttonStyle(NuvioRowButtonStyle(cornerRadius: dp(16)))
         }
     }
 

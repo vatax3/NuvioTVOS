@@ -2100,3 +2100,35 @@ switching on an Apple TV.
 
 Still open: night mode (blocked on rebuilding FFmpeg/`Libavfilter` with a compressor/limiter) and
 ambient mode (deferred).
+
+## Window: 1.2.0-beta.9 → 1.2.0-beta.10 (1.0.87)
+
+Reconciled against `NuvioMedia/NuvioTV` `1.2.0-beta.10` (2026-12-24). Manifest regenerated
+(`UpstreamSettingsManifest.swift`, 306 keys across 13 features — no new preference keys).
+
+| Upstream | Ours |
+|---|---|
+| **Match numbered opening/ending chapters with song titles and longer end credits** (a71cf5c9c) | **Ported.** `ChapterSkipSegments` (`ChapterSkipSegments.swift:12-65`) adds `songSuffix` to `opening`/`ending` patterns and splits `.credits` with `maximumCreditsLength = 900` s (15 min), pinned by `Upstream120Beta10Tests`. |
+| **Let a newer Next Up win over an older in-progress episode on Details** (eb3a0901b) | **Ported.** `NextUpAnchor.resolve` (`NextUpProjection.swift:175`) now filters resumable rows through `StaleResume.isActive` against completed entries, called with `fromFurthest: true` in `MetaDetailsViewModel.swift:139`. |
+| **Add-on trailer descriptions on trailer cards** (6f3fdde9d) | **Ported.** `MetaTrailer.description` (`Models.swift:244`), mapped in `StremioMapper.trailers` (`StremioClient.swift:955`) including `streamDescriptionsByYtId` and duplicate-title suppression, rendered on `TrailerCard` (`MetaDetailsView.swift:975`). |
+| **Send `NuvioTV/<version>` as the User-Agent** (05c239e4d) | **Ported.** `PluginUserAgent.repository` and `PluginUserAgent.runtime` (`PluginRuntime.swift:859`) updated to `NuvioTV/<version>`. |
+| **Frame rate matching: interlaced video gets the field rate** (bfed4b4c3, a70dfb6fc) | **Ported.** `DisplayModeMatcher.displayRate(for:isInterlaced:)` (`DisplayModeMatcher.swift:38`) doubles 24.9–30.1 fps interlaced rates (25i → 50 Hz, 29.97i → 59.94 Hz), fed from mpv's `video-frame-info/interlaced` (`MPVEngine.swift:881`). |
+| **Keep QR sign-in buttons visible when translations wrap** (5ac9d9446) | **Ported.** Compact vertical rhythm, `dp(188)` QR box, centered multi-line action labels, and LTR-pinned pairing code in `AuthQrSignInView.swift:96-245`. |
+| **Prune providers removed from a repository manifest & keep replaced scrapers disabled** (4c0363e3a, c3ebc1733) | **Already true here.** `PluginStore.refresh` (`PluginStore.swift:181`) drops removed scrapers on refresh, and `PluginRepository.enabled` gates the repository independently. |
+| **Respect exact Next Up airtimes when unaired episodes are hidden** (9093a0613) | **Already true here.** `VideoDateParser.parse` (`Models.swift:485`) preserves exact ISO-8601 timestamps and midnight UTC for date-only releases, checked directly by `NextUpProjection.hasAired` (`NextUpProjection.swift:32`) with no negative-lookup cache to expire. |
+| **Show next episode card after a short credits tail** (71d9ab83c) | **Already true here.** Our `NextEpisodeThreshold.shouldShowCard` (`PlayerSettingsStore.swift:881`) never suppresses the card on a short post-credits tail because series post-credits heuristics are declined (`PostCreditsScene`). |
+| **Send only missing episodes when marking a whole show watched** (a8ee766ab) | **Already true here.** `TitleWatchedMarker.markSeries` (`TitleWatchedMarker.swift:36-73`) filters already-matching episodes for tracking addons and sends a single show-level mark to Trakt/Simkl/MDBList. |
+| **Keep chosen subtitle when player is rebuilt** (e0d811f73) | **Already true here.** `PlayerChrome` persists every subtitle choice in `TrackPreferenceStore` and restores it in `start()` / `restoreRememberedTracks()` (`PlayerChrome.swift:481`). |
+| **Rebuild player when playback stalls with a full buffer** (de22ff830) | **Already true here.** `PlayerRecoveryPolicy` (`PlayerRecoveryPolicy.swift:19`) triggers a bounded engine rebuild after 30 s of buffering regardless of buffer fill. |
+| **Honor `Retry-After` on Trakt activity checks & download only changed lists** (c7d91b39d, 401ed015f) | **N/A.** Upstream's background Trakt snapshot poller and list disk cache; our `TraktClient` fetches on demand and `TraktListPicker` opens immediately. |
+| **Play add-on trailer streams in folders that follow Modern Home** (96a535725) | **N/A.** Focused-card inline trailer playback is declined on tvOS. |
+| **Dolby OMX IDR priming, Amlogic VC-1 decoder, MKV frame rate to MediaCodec** (de4cdb241, caaf7ea78, 311e6e1c2) | **N/A.** Android MediaCodec / vendor OMX hardware decoders. |
+| **AutoSync across debrid resumes & multi-cut ASR** (fd643df8f) | **Declined.** Automatic/audio subtitle sync is declined (*Declined since 0.8.9*). |
+| **Supporters/contributors page & membership checkout** (06b9245d3) | **Declined.** Monetisation belongs to upstream. |
+| **Compose focus/flicker/skeleton/splash SurfaceView fixes** (89ce086e8, 2b72db229, 0512fdd9a, 6fc8a2ff3, d93c1593d, 9334ffaab, 5bc12b39f, 41192ff9e, 071f38cdd, fdfcc3e23) | **N/A.** Compose and Android TV SurfaceView internals. |
+| **Slovenian & multi-language XML updates** (f7d3cbf8b, 0681ac3f9, 776b2ad4a) | **N/A.** Maintained independently in `Resources/*.lproj/`. |
+
+Unverified on hardware: interlaced 1080i50/1080i60 `AVDisplayManager` 50/60 Hz switching on a physical Apple TV.
+
+Still open: night mode (blocked on rebuilding FFmpeg/`Libavfilter` with a compressor/limiter) and
+ambient mode (deferred).

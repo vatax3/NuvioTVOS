@@ -30,6 +30,19 @@ enum DisplayModeMatcher {
         var primaries: String?
         /// mpv's `video-params/colormatrix`.
         var matrix: String?
+        /// True when the stream is coded interlaced (e.g. 1080i50 / 1080i60), which deinterlaces
+        /// to one picture per field and needs double the container frame rate (`bfed4b4c3`).
+        var isInterlaced: Bool = false
+    }
+
+    /// Port of upstream `FrameRateUtils.displayRateFor` (`bfed4b4c3`, 1.2.0-beta.10):
+    /// 25i and 30i deinterlace to 50 and 60 pictures per second, so matching the container rate
+    /// drops every second field. Progressive streams keep their reported rate.
+    nonisolated static func displayRate(for frameRate: Double, isInterlaced: Bool) -> Double {
+        if isInterlaced, (24.9...30.1).contains(frameRate) {
+            return frameRate * 2
+        }
+        return frameRate
     }
 
     /// Applies the criteria for a decoded stream. Safe to call repeatedly — the display manager
@@ -38,11 +51,12 @@ enum DisplayModeMatcher {
         guard mode != .off, format.frameRate > 1, format.width > 0, format.height > 0 else { return }
         guard let manager = displayManager else { return }
         guard let description = formatDescription(for: format) else { return }
+        let targetRate = displayRate(for: format.frameRate, isInterlaced: format.isInterlaced)
         manager.preferredDisplayCriteria = AVDisplayCriteria(
-            refreshRate: Float(format.frameRate),
+            refreshRate: Float(targetRate),
             formatDescription: description
         )
-        log.debug("Requested \(format.frameRate, privacy: .public) Hz for \(format.transfer ?? "sdr", privacy: .public)")
+        log.debug("Requested \(targetRate, privacy: .public) Hz (interlaced=\(format.isInterlaced, privacy: .public)) for \(format.transfer ?? "sdr", privacy: .public)")
     }
 
     /// Hands the display back to whatever the system had chosen.  Only `startStop` does this:

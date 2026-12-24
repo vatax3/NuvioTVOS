@@ -139,7 +139,8 @@ final class MetaDetailsViewModel {
             let anchor = NextUpAnchor.resolve(
                 furthest: furthest.flatMap { library.progress(forVideoId: $0.id) },
                 entries: entries,
-                threshold: threshold
+                threshold: threshold,
+                fromFurthest: true
             )
             if let anchor, let index = watchable.firstIndex(where: { $0.id == anchor.videoId }) {
                 if !isWatched(watchable[index]) { return watchable[index] }

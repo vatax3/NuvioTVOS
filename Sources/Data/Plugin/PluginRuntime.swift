@@ -850,17 +850,17 @@ private final class PluginBridge {
     }
 }
 
-/// The User-Agents plugin traffic identifies with (upstream ee4196cf).
+/// The User-Agents plugin traffic identifies with (upstream ee4196cf, updated 05c239e4d in 1.2.0-beta.10).
 enum PluginUserAgent {
     static var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)?.nilIfBlank ?? "dev"
     }
 
     /// Repository manifests and provider downloads.
-    static var repository: String { "Nuvio/\(version) NuvioTV/1.0" }
+    static var repository: String { "NuvioTV/\(version)" }
 
     /// A provider's own requests, when it sets none.
     static var runtime: String {
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Nuvio/\(version)"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 NuvioTV/\(version)"
     }
 }

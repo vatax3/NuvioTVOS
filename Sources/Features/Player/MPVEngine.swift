@@ -879,6 +879,8 @@ final class MPVEngine {
         )
 
         if let fps, let width = width.flatMap(Int32.init), let height = height.flatMap(Int32.init) {
+            let interlaced = (propertyString("video-frame-info/interlaced")
+                ?? propertyString("video-params/interlaced"))?.lowercased() == "yes"
             videoFormat = DisplayModeMatcher.VideoFormat(
                 codec: codec,
                 width: width,
@@ -886,7 +888,8 @@ final class MPVEngine {
                 frameRate: fps,
                 transfer: propertyString("video-params/gamma"),
                 primaries: propertyString("video-params/primaries"),
-                matrix: propertyString("video-params/colormatrix")
+                matrix: propertyString("video-params/colormatrix"),
+                isInterlaced: interlaced
             )
         }
     }

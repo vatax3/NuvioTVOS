@@ -167,22 +167,34 @@ enum NextUpAnchor {
     /// - Parameters:
     ///   - furthest: the deepest touched episode's row, whatever its state.
     ///   - entries: every recorded row for this series.
+    ///   - fromFurthest: mirrors `next_up_from_furthest_episode` (`eb3a0901b`). A stale
+    ///     in-progress episode superseded by a newer completion is ignored so Next Up wins,
+    ///     matching Continue Watching (`StaleResume`).
     static func resolve(
         furthest: WatchProgress?,
         entries: [WatchProgress],
-        threshold: Double
+        threshold: Double,
+        fromFurthest: Bool = false
     ) -> WatchProgress? {
+        let completions: [StaleResume.Completion] = entries.compactMap { progress in
+            guard let season = progress.season, let episode = progress.episode,
+                  progress.isFinished(threshold: threshold) else { return nil }
+            return StaleResume.Completion(season: season, episode: episode, completedAt: progress.updatedAt)
+        }
         // Ties go to the deeper episode: two rows written in the same second are a binge, and
         // the later episode is the one the viewer got to.
         let resumable = entries
-            .filter { isResumable($0, threshold: threshold) }
+            .filter {
+                isResumable($0, threshold: threshold)
+                    && StaleResume.isActive($0, completions: completions, fromFurthest: fromFurthest)
+            }
             .max {
                 ($0.updatedAt, $0.season ?? 0, $0.episode ?? 0)
                     < ($1.updatedAt, $1.season ?? 0, $1.episode ?? 0)
             }
         guard let resumable else { return furthest }
         guard let furthest else { return resumable }
-        // A finished anchor has nothing left to resume, so anything in progress beats it.
+        // A finished anchor has nothing left to resume, so any active in-progress row beats it.
         guard isResumable(furthest, threshold: threshold) else { return resumable }
         return resumable.updatedAt >= furthest.updatedAt ? resumable : furthest
     }

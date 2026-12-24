@@ -241,6 +241,8 @@ struct MetaTrailer: Codable, Hashable, Sendable {
     /// here in the app, where a YouTube trailer can only be handed to the YouTube app.
     var url: String? = nil
     var thumbnail: String? = nil
+    /// Add-on trailer description shown on trailer cards (`6f3fdde9d`, 1.2.0-beta.10).
+    var description: String? = nil
 }
 
 struct MetaBehaviorHints: Codable, Hashable, Sendable {

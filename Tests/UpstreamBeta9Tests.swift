@@ -24,8 +24,11 @@ final class ChapterSkipSegmentsTests: XCTestCase {
     }
 
     func testEndingsAndCredits() {
-        for title in ["ED", "Ending", "ED 2", "Credits", "End Credits", "Closing Credits"] {
+        for title in ["ED", "Ending", "ED 2"] {
             XCTAssertEqual(ChapterSkipSegments.category(of: title), .ending, title)
+        }
+        for title in ["Credits", "End Credits", "Closing Credits"] {
+            XCTAssertEqual(ChapterSkipSegments.category(of: title), .credits, title)
         }
     }
 

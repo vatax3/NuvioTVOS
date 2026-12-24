@@ -573,7 +573,8 @@ struct MetaDetailsView: View {
             guard let url = trailer.url?.nilIfBlank, seen.insert(url).inserted else { continue }
             items.append(TrailerItem(
                 youTubeId: "", name: trailer.name?.nilIfBlank, kind: trailer.type?.nilIfBlank,
-                language: trailer.lang?.nilIfBlank, directURL: url, thumbnail: trailer.thumbnail
+                language: trailer.lang?.nilIfBlank, directURL: url, thumbnail: trailer.thumbnail,
+                description: trailer.description?.nilIfBlank
             ))
         }
         // YouTube ones only when the YouTube app is there to open them.
@@ -581,7 +582,10 @@ struct MetaDetailsView: View {
         for trailer in meta.trailers {
             guard let id = (trailer.ytId?.nilIfBlank ?? trailer.source?.nilIfBlank),
                   seen.insert(id).inserted else { continue }
-            items.append(TrailerItem(youTubeId: id, name: trailer.name?.nilIfBlank, kind: trailer.type?.nilIfBlank, language: trailer.lang?.nilIfBlank))
+            items.append(TrailerItem(
+                youTubeId: id, name: trailer.name?.nilIfBlank, kind: trailer.type?.nilIfBlank,
+                language: trailer.lang?.nilIfBlank, description: trailer.description?.nilIfBlank
+            ))
         }
         for id in meta.trailerYtIds {
             guard let id = id.nilIfBlank, seen.insert(id).inserted else { continue }
@@ -965,13 +969,15 @@ struct TrailerItem: Identifiable, Hashable {
     /// An addon's direct trailer, played in the app rather than handed to YouTube.
     var directURL: String? = nil
     var thumbnail: String? = nil
+    var description: String? = nil
 
     var id: String { directURL ?? youTubeId }
 
     var title: String { name ?? kind?.capitalized ?? L10n.text("detail.trailer") }
 
     var subtitle: String? {
-        [kind?.capitalized, language?.uppercased()].compactMap { $0 }.joined(separator: " • ").nilIfBlank
+        if let desc = description?.nilIfBlank { return desc }
+        return [kind?.capitalized, language?.uppercased()].compactMap { $0 }.joined(separator: " • ").nilIfBlank
     }
 
     /// YouTube serves a still for any video id at a stable path, so a trailer row needs no
