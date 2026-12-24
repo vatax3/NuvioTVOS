@@ -25,6 +25,8 @@ struct RootView: View {
     /// Latched the first time the shell settles, so the splash is a launch event rather than
     /// something that can return when a later refresh happens to empty the rails.
     @State private var startupComplete = false
+    /// Launch update notification, gated by `UpdateBannerPolicy` and never shown during playback.
+    @State private var availableUpdate: AppUpdateCheck.Available?
 
     /// Where this launch is heading, as the splash rule reads it.
     private var splashDestination: StartupSplashPolicy.Destination {
@@ -43,6 +45,42 @@ struct RootView: View {
             .navigationDestination(for: Route.self) { route in
                 destination(for: route)
             }
+        }
+        .alert(
+            L10n.text("settings.about.update_available", fallback: "Update available"),
+            isPresented: Binding(
+                get: {
+                    availableUpdate != nil
+                        && router.playback == nil
+                        && showsFirstRun == false
+                        && rewatchConsent.question == nil
+                },
+                set: { if !$0 { availableUpdate = nil } }
+            ),
+            presenting: availableUpdate
+        ) { update in
+            Button(L10n.text("settings.about.update_view_details", fallback: "View details")) {
+                availableUpdate = nil
+                router.push(.about)
+            }
+            Button(L10n.text("settings.about.update_ignore", fallback: "Ignore this version")) {
+                settings.app.ignoredUpdateVersion = update.version
+                availableUpdate = nil
+            }
+            Button(L10n.text("rewatch_prompt.cancel", fallback: "Not now"), role: .cancel) {
+                availableUpdate = nil
+            }
+        } message: { update in
+            Text(
+                L10n.format(
+                    "settings.about.update_banner_message",
+                    fallback: "Version %@ (%@) is available. Open About to view release notes and sideload it.",
+                    update.version,
+                    update.isPrerelease
+                        ? UpdateChannel.beta.displayName
+                        : UpdateChannel.stable.displayName
+                )
+            )
         }
 
         .background(colors.background)
@@ -125,6 +163,7 @@ struct RootView: View {
             // Startup sync, the equivalent of Android's StartupSyncService. Runs after the addon
             // refresh so a pulled addon list lands on top of resolved manifests.
             syncAccount()
+            await checkLaunchUpdateIfNeeded()
         }
         // The Trakt or MDBList set the poster badge reads, when that is the library source.
         .task(id: "\(settings.effectiveLibrarySourceMode.rawValue)|\(settings.layout.showLibraryBadge)|\(router.selectedTab.rawValue)") {
@@ -190,6 +229,26 @@ struct RootView: View {
             guard let deepLink = DeepLink.parse(url) else { return }
             router.open(deepLink)
         }
+    }
+
+    private func checkLaunchUpdateIfNeeded() async {
+        guard !LaunchArguments.isUITesting,
+              showsFirstRun != true,
+              settings.app.updateBannerEnabled
+        else { return }
+        let channel = settings.app.updateChannel
+        guard let candidate = await AppUpdateCheck.fetch(
+            channel: channel,
+            current: AppUpdateCheck.currentVersion
+        ) else { return }
+        guard UpdateBannerPolicy.shouldShow(
+            isRemoteNewer: true,
+            force: false,
+            bannerEnabled: settings.app.updateBannerEnabled,
+            dismissedTag: settings.app.ignoredUpdateVersion,
+            updateTag: candidate.version
+        ) else { return }
+        availableUpdate = candidate
     }
 
     private func syncAccount() {

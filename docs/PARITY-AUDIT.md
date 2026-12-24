@@ -81,7 +81,7 @@ platform refuses the upstream approach.
 | Subtitles ✻ | Parity | Addon and muxed tracks, auto-language/forced rules, style, delay, SDH stripping, charset detection, CJK fallback, and since 1.0.19 mojibake repair. Ours reverses the double encoding rather than tabulating known sequences, so it also covers the Cyrillic, Greek and Japanese cases upstream's table does not. Since 1.0.40 the timing can be corrected by pointing at a line, and the delay reaches the addon-supplied tracks as well as the muxed ones — it had only ever reached the muxed ones, which are not the tracks most viewers use. |
 | External players | Parity | Infuse/VLC/nPlayer/Outplayer hand-off with subtitle forwarding. Skip-segment forwarding is *Forced* since 1.0.48: a tvOS hand-off is a URL with nothing to attach it to. Zidoo monitoring is Android-only. |
 | Top Shelf / launcher | Adapted | Publishes Continue Watching with deep links. Android channel fingerprinting is N/A. |
-| In-app updater | Parity | Shipped in 1.0.24, on the About screen. Reads the sideloading feed rather than the releases API — the feed is the artefact that has to be right for anyone to install an update at all, so a check that reads it fails loudly when it is wrong. Versions compare numerically, because `1.0.9` sorts after `1.0.23` as a string. It tells and does not install: nothing sideloaded on tvOS can replace itself. |
+| In-app updater | Parity (notifications) | Shipped in 1.0.24, extended in 1.0.88 with Stable/Beta channels (`update_channel`), automatic launch notification banner (`update_banner_enabled`), per-version ignore (`ignored_release_tag`), SemVer prerelease ordering, and manual update check in About. Stable reads the sideloading feed (`altstore-source.json`); Beta reads GitHub Releases (including prereleases) with fallback to the feed. Notifications only: nothing sideloaded on tvOS can replace itself. |
 | Localisation ✻ | Parity (38 languages + RTL) | All 38 languages shipped by NuvioTV Android (1,581 keys each, verified by `Scripts/check-localisation-keys.sh` and `plutil -lint`), in-app language picker sheet, RTL layout mirroring (Arabic & Hebrew) with LTR-pinned timelines/codes/keypads, and script-based text direction helpers (1.0.86). |
 | Supporter perks | Missing by decision | Monetisation belongs to the official project. |
 | Crash/diagnostic reporting ✻ | **Forced** | Sentry DSN, the auth-diagnostic and playback-report endpoints are build-time secrets, blank in public source. |
@@ -115,7 +115,7 @@ path and AVFoundation refuses.
   *Forced*, having no tvOS equivalent to build.
 - ~~**External players**~~ — skip-segment forwarding was found *Forced* in **1.0.48**. This entry
   is closed; it read as open here until 1.0.74.
-- **Plugins**: CryptoJS legacy DES family.
+- ~~**Plugins**: CryptoJS legacy DES family.~~ — shipped in **1.0.86**. This entry is closed.
 - ~~**Localisation**~~ — closed in **1.0.35**. The viewing surface was translated in 1.0.31;
   Settings, every settings *option value* and first run followed, with an in-app language
   picker. **1,161 keys in each of two tables** against the 231 this audit opened with. What is
@@ -2101,6 +2101,23 @@ switching on an Apple TV.
 Still open: night mode (blocked on rebuilding FFmpeg/`Libavfilter` with a compressor/limiter) and
 ambient mode (deferred).
 
+## Backlog: stable and beta update channels (1.0.88)
+
+Ported from upstream `1.2.0-beta.10` (`UpdateChannel.kt`, `VersionUtils.kt`, `ReleaseSelector.kt`,
+`UpdateBannerPolicy.kt`, `UpdatePreferences.kt`, `UpdateChannelSettings.kt`). Notification-only
+adaptation for tvOS sideloading. The marker in [UPSTREAM-PARITY.md](UPSTREAM-PARITY.md) stays at
+`1.2.0-beta.10`.
+
+| Upstream | Ours |
+|---|---|
+| **`UpdateChannel`, `SemanticVersion` & `ReleaseSelector`** (`UpdateChannel.kt`, `VersionUtils.kt`, `ReleaseSelector.kt`) | **Ported.** `UpdateChannel` (`.stable` / `.beta`, defaulting to `.beta` on prerelease builds), `SemanticVersion` (SemVer 2.0.0 prerelease ordering plus 2-part compatibility), and `AppUpdateCheck.newest(inGitHubReleases:channel:)` (`AppUpdateCheck.swift:12-265`). Stable reads the canonical AltStore feed (`altstore-source.json`); Beta reads GitHub Releases (including prereleases with an `.ipa` asset) and falls back to the AltStore feed if GitHub cannot be reached, keeping unstable builds out of the shared AltStore feed. |
+| **`UpdatePreferences` & `UpdateBannerPolicy`** (`UpdatePreferences.kt`, `UpdateBannerPolicy.kt`) | **Ported.** Device-local `update_channel`, `update_banner_enabled` (default on) and `ignored_release_tag` in `SettingsStore` (`SettingsStore.swift:136-153`), excluded from profile settings sync in `SettingsBlob.isExcluded` (`SettingsBlob.swift:121`), evaluated through `UpdateBannerPolicy.shouldShow` (`AppUpdateCheck.swift:138`). |
+| **About settings & launch notification** (`UpdateChannelSettings.kt`, `UpdateBanner.kt`) | **Ported (notifications only).** About screen adds an Updates card with Stable/Beta picker, Automatic update banner toggle, manual Check for updates row, and a Beta badge on prerelease update cards (`SettingsView.swift:922-1091`). `RootView.checkLaunchUpdateIfNeeded` checks once at launch and shows a non-playback alert with *View details* (`router.push(.about)`), *Ignore this version*, and *Not now* (`RootView.swift:48-84`, `:200-217`). Auto-download / auto-install / dex optimisation remain N/A on tvOS. |
+
+Unverified on hardware: live beta prerelease detection against a published GitHub prerelease tag on a physical Apple TV.
+
+Still open: night mode (impossible on AetherEngine's passthrough path; blocked on libmpv by `Libavfilter` lacking a compressor/limiter) and ambient mode (deferred).
+
 ## Window: 1.2.0-beta.9 → 1.2.0-beta.10 (1.0.87)
 
 Reconciled against `NuvioMedia/NuvioTV` `1.2.0-beta.10` (2026-12-24). Manifest regenerated
@@ -2132,3 +2149,20 @@ Unverified on hardware: interlaced 1080i50/1080i60 `AVDisplayManager` 50/60 Hz s
 
 Still open: night mode (blocked on rebuilding FFmpeg/`Libavfilter` with a compressor/limiter) and
 ambient mode (deferred).
+
+## Backlog: stable and beta update channels (1.0.88)
+
+Ported from upstream `1.2.0-beta.10` (`UpdateChannel.kt`, `VersionUtils.kt`, `ReleaseSelector.kt`,
+`UpdateBannerPolicy.kt`, `UpdatePreferences.kt`, `UpdateChannelSettings.kt`). Notification-only
+adaptation for tvOS sideloading. The marker in [UPSTREAM-PARITY.md](UPSTREAM-PARITY.md) stays at
+`1.2.0-beta.10`.
+
+| Upstream | Ours |
+|---|---|
+| **`UpdateChannel`, `SemanticVersion` & `ReleaseSelector`** (`UpdateChannel.kt`, `VersionUtils.kt`, `ReleaseSelector.kt`) | **Ported.** `UpdateChannel` (`.stable` / `.beta`, defaulting to `.beta` on prerelease builds), `SemanticVersion` (SemVer 2.0.0 prerelease ordering plus 2-part compatibility), and `AppUpdateCheck.newest(inGitHubReleases:channel:)` (`AppUpdateCheck.swift:12-265`). Stable reads the canonical AltStore feed (`altstore-source.json`); Beta reads GitHub Releases (including prereleases with an `.ipa` asset) and falls back to the AltStore feed if GitHub cannot be reached, keeping unstable builds out of the shared AltStore feed. |
+| **`UpdatePreferences` & `UpdateBannerPolicy`** (`UpdatePreferences.kt`, `UpdateBannerPolicy.kt`) | **Ported.** Device-local `update_channel`, `update_banner_enabled` (default on) and `ignored_release_tag` in `SettingsStore` (`SettingsStore.swift:136-153`), excluded from profile settings sync in `SettingsBlob.isExcluded` (`SettingsBlob.swift:121`), evaluated through `UpdateBannerPolicy.shouldShow` (`AppUpdateCheck.swift:138`). |
+| **About settings & launch notification** (`UpdateChannelSettings.kt`, `UpdateBanner.kt`) | **Ported (notifications only).** About screen adds an Updates card with Stable/Beta picker, Automatic update banner toggle, manual Check for updates row, and a Beta badge on prerelease update cards (`SettingsView.swift:922-1091`). `RootView.checkLaunchUpdateIfNeeded` checks once at launch and shows a non-playback alert with *View details* (`router.push(.about)`), *Ignore this version*, and *Not now* (`RootView.swift:48-84`, `:200-217`). Auto-download / auto-install / dex optimisation remain N/A on tvOS. |
+
+Unverified on hardware: live beta prerelease detection against a published GitHub prerelease tag on a physical Apple TV.
+
+Still open: night mode (impossible on AetherEngine's passthrough path; blocked on libmpv by `Libavfilter` lacking a compressor/limiter) and ambient mode (deferred).

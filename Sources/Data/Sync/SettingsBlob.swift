@@ -118,6 +118,11 @@ enum SettingsBlob {
     static func isExcluded(_ location: Location) -> Bool {
         let (feature, key) = (location.feature, location.key)
         switch feature {
+        case "theme_settings":
+            // Update notification preferences live in a separate device-local DataStore upstream
+            // (`update_settings`) and never sync across devices.
+            if key == "update_channel" || key == "update_banner_enabled"
+                || key == "ignored_release_tag" { return true }
         case "layout_settings":
             if catalogKeys.contains(key) || key == "last_non_off_discover_location"
                 || key == "search_discover_enabled" { return true }

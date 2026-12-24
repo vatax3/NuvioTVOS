@@ -83,4 +83,121 @@ final class AppUpdateCheckTests: XCTestCase {
             "https://raw.githubusercontent.com/vatax3/NuvioTVOS/main/altstore-source.json"
         )
     }
+
+    // MARK: SemVer & prereleases
+
+    func testPrereleaseVersionsOrderBelowFinalAndCompareNumerically() {
+        XCTAssertTrue(AppUpdateCheck.isNewer("1.0.88", than: "1.0.88-beta.10"))
+        XCTAssertFalse(AppUpdateCheck.isNewer("1.0.88-beta.10", than: "1.0.88"))
+        XCTAssertTrue(AppUpdateCheck.isNewer("1.0.88-beta.10", than: "1.0.88-beta.2"))
+        XCTAssertTrue(AppUpdateCheck.isNewer("1.0.88-rc.1", than: "1.0.88-beta.10"))
+        XCTAssertTrue(AppUpdateCheck.isNewer("v1.0.88-beta.1", than: "1.0.87"))
+    }
+
+    func testUpdateChannelDefaultsFollowRunningVersion() {
+        XCTAssertEqual(UpdateChannel.defaultForVersion("1.0.88"), .stable)
+        XCTAssertEqual(UpdateChannel.defaultForVersion("1.0.88-beta.1"), .beta)
+        XCTAssertEqual(UpdateChannel.fromStoredValue("BETA"), .beta)
+        XCTAssertEqual(UpdateChannel.fromStoredValue("stable"), .stable)
+        XCTAssertNil(UpdateChannel.fromStoredValue("nightly"))
+    }
+
+    func testBannerPolicyRespectsToggleDismissalAndForce() {
+        XCTAssertTrue(UpdateBannerPolicy.shouldShow(
+            isRemoteNewer: true, force: false, bannerEnabled: true,
+            dismissedTag: nil, updateTag: "1.0.88"
+        ))
+        XCTAssertFalse(UpdateBannerPolicy.shouldShow(
+            isRemoteNewer: true, force: false, bannerEnabled: false,
+            dismissedTag: nil, updateTag: "1.0.88"
+        ))
+        XCTAssertFalse(UpdateBannerPolicy.shouldShow(
+            isRemoteNewer: true, force: false, bannerEnabled: true,
+            dismissedTag: "v1.0.88", updateTag: "1.0.88"
+        ))
+        XCTAssertTrue(UpdateBannerPolicy.shouldShow(
+            isRemoteNewer: true, force: true, bannerEnabled: false,
+            dismissedTag: "1.0.88", updateTag: "1.0.88"
+        ))
+        XCTAssertFalse(UpdateBannerPolicy.shouldShow(
+            isRemoteNewer: false, force: true, bannerEnabled: true,
+            dismissedTag: nil, updateTag: "1.0.88"
+        ))
+    }
+
+    // MARK: Channel selection over GitHub Releases
+
+    func testGitHubReleaseSelectorFiltersChannelsDraftsAndAssets() {
+        let payload = Data("""
+        [
+          {
+            "tag_name": "v1.0.90-beta.1",
+            "name": "1.0.90-beta.1",
+            "body": "Draft build",
+            "draft": true,
+            "prerelease": true,
+            "assets": [{"name": "Nuvio-1.0.90-beta.1-tvOS-unsigned.ipa", "browser_download_url": "https://example.com/draft.ipa"}]
+          },
+          {
+            "tag_name": "v1.0.89-beta.2",
+            "name": "1.0.89-beta.2",
+            "body": "Beta notes",
+            "draft": false,
+            "prerelease": true,
+            "assets": [
+              {"name": "checksums.txt", "browser_download_url": "https://example.com/checksums.txt"},
+              {"name": "Nuvio-1.0.89-beta.2-tvOS-unsigned.ipa", "browser_download_url": "https://example.com/beta2.ipa"}
+            ]
+          },
+          {
+            "tag_name": "v1.0.89-beta.10",
+            "name": "1.0.89-beta.10",
+            "body": "Missing IPA",
+            "draft": false,
+            "prerelease": true,
+            "assets": [{"name": "notes.txt", "browser_download_url": "https://example.com/notes.txt"}]
+          },
+          {
+            "tag_name": "v1.0.88",
+            "name": "1.0.88",
+            "body": "Stable notes",
+            "draft": false,
+            "prerelease": false,
+            "assets": [{"name": "Nuvio-1.0.88-tvOS-unsigned.ipa", "browser_download_url": "https://example.com/stable.ipa"}]
+          }
+        ]
+        """.utf8)
+
+        let stable = AppUpdateCheck.available(
+            inGitHubReleases: payload, channel: .stable, current: "1.0.87"
+        )
+        XCTAssertEqual(stable?.version, "1.0.88")
+        XCTAssertEqual(stable?.isPrerelease, false)
+        XCTAssertEqual(stable?.downloadURL, "https://example.com/stable.ipa")
+
+        let beta = AppUpdateCheck.available(
+            inGitHubReleases: payload, channel: .beta, current: "1.0.87"
+        )
+        XCTAssertEqual(beta?.version, "1.0.89-beta.2")
+        XCTAssertEqual(beta?.isPrerelease, true)
+        XCTAssertEqual(beta?.notes, "Beta notes")
+        XCTAssertEqual(beta?.downloadURL, "https://example.com/beta2.ipa")
+    }
+
+    func testStableChannelIgnoresPrereleaseEntriesInFeed() {
+        let payload = feed([("1.0.89-beta.1", "Beta"), ("1.0.88", "Stable")])
+        let stable = AppUpdateCheck.available(in: payload, current: "1.0.87", channel: .stable)
+        XCTAssertEqual(stable?.version, "1.0.88")
+        XCTAssertEqual(stable?.isPrerelease, false)
+
+        let beta = AppUpdateCheck.available(in: payload, current: "1.0.87", channel: .beta)
+        XCTAssertEqual(beta?.version, "1.0.89-beta.1")
+        XCTAssertEqual(beta?.isPrerelease, true)
+    }
+
+    func testUpdatePreferencesStayDeviceLocalInSettingsBlob() {
+        XCTAssertTrue(SettingsBlob.isExcluded(.init(feature: "theme_settings", key: "update_channel")))
+        XCTAssertTrue(SettingsBlob.isExcluded(.init(feature: "theme_settings", key: "update_banner_enabled")))
+        XCTAssertTrue(SettingsBlob.isExcluded(.init(feature: "theme_settings", key: "ignored_release_tag")))
+    }
 }

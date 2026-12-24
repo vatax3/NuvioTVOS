@@ -131,6 +131,29 @@ final class SettingsStore: PreferenceStore {
         set { setBool("experience_mode_chosen", newValue) }
     }
 
+    /// `update_channel`: device-local release stream for update notifications (`stable` / `beta`).
+    /// Defaults to `.beta` when running a prerelease build, otherwise `.stable` — port of
+    /// upstream `UpdatePreferences.updateChannel`.
+    var updateChannel: UpdateChannel {
+        get {
+            UpdateChannel.fromStoredValue(storedValue("update_channel") as? String)
+                ?? UpdateChannel.defaultForVersion(AppUpdateCheck.currentVersion)
+        }
+        set { setOption("update_channel", newValue) }
+    }
+
+    /// `update_banner_enabled`: whether to announce newer releases automatically on launch.
+    var updateBannerEnabled: Bool {
+        get { bool("update_banner_enabled", default: true) }
+        set { setBool("update_banner_enabled", newValue) }
+    }
+
+    /// `ignored_release_tag`: release version the viewer explicitly chose to ignore in the banner.
+    var ignoredUpdateVersion: String {
+        get { string("ignored_release_tag", default: "") }
+        set { setString("ignored_release_tag", newValue) }
+    }
+
     /// Essential mode hides the deep playback/integration surfaces, matching Android.
     var showsAdvancedSettings: Bool { experienceMode == .advanced }
 

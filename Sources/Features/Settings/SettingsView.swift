@@ -921,11 +921,14 @@ struct ExperienceSettingsContent: View {
 
 struct AboutContent: View {
     @Environment(\.nuvioColors) private var colors
+    @Environment(AppSettings.self) private var settings
 
-    /// Checked when this screen opens, not at launch. A sideloaded build cannot update itself on
-    /// tvOS, so the most an update check can do is tell you — and a thing that can only tell you
-    /// does not need to reach the network before you have asked.
+    /// Checked when this screen opens or when the viewer changes channel / taps Check for updates.
+    /// A sideloaded build cannot update itself on tvOS, so the most an update check can do is
+    /// notify the viewer and show the release notes.
     @State private var update: AppUpdateCheck.Available?
+    @State private var isChecking = false
+    @State private var statusMessage: String?
 
     private var version: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -934,8 +937,50 @@ struct AboutContent: View {
     }
 
     var body: some View {
+        @Bindable var app = settings.app
+
         VStack(alignment: .leading, spacing: NuvioTheme.components.settings.rowGap) {
             updateCard
+
+            SettingsCard(title: L10n.text("settings.about.updates", fallback: "Updates")) {
+                VStack(spacing: 0) {
+                    SettingsOptionRow(
+                        title: L10n.text("settings.about.update_channel", fallback: "Update channel"),
+                        subtitle: settings.app.updateChannel.summary,
+                        systemImage: "arrow.triangle.branch",
+                        selection: $app.updateChannel
+                    )
+                    SettingsToggle(
+                        title: L10n.text("settings.about.update_banner", fallback: "Automatic update banner"),
+                        subtitle: L10n.text(
+                            "settings.about.update_banner_sub",
+                            fallback: "Show a notification when a new version is available"
+                        ),
+                        systemImage: "bell.badge",
+                        isOn: $app.updateBannerEnabled
+                    )
+                    SettingsRow(
+                        title: L10n.text("settings.about.check_updates", fallback: "Check for updates"),
+                        subtitle: isChecking
+                            ? L10n.text("settings.about.checking_updates", fallback: "Checking for updates…")
+                            : (statusMessage ?? L10n.text(
+                                "settings.about.check_updates_sub",
+                                fallback: "Check for newer releases on the selected channel"
+                            )),
+                        systemImage: "arrow.clockwise",
+                        trailing: {
+                            if isChecking {
+                                ProgressView()
+                            } else {
+                                SettingsValueLabel(value: settings.app.updateChannel.displayName)
+                            }
+                        },
+                        action: {
+                            Task { await checkForUpdates(manual: true) }
+                        }
+                    )
+                }
+            }
 
             SettingsCard(title: L10n.text("settings.about.app_name", fallback: "Nuvio for Apple TV")) {
                 VStack(alignment: .leading, spacing: NuvioTheme.spacing.md) {
@@ -968,8 +1013,31 @@ struct AboutContent: View {
 
             LicensesContent()
         }
-        .task {
-            update = await AppUpdateCheck.fetch(current: AppUpdateCheck.currentVersion)
+        .task(id: settings.app.updateChannel) {
+            await checkForUpdates(manual: false)
+        }
+    }
+
+    private func checkForUpdates(manual: Bool) async {
+        let channel = settings.app.updateChannel
+        isChecking = true
+        if manual { statusMessage = nil }
+        let found = await AppUpdateCheck.fetch(
+            channel: channel,
+            current: AppUpdateCheck.currentVersion
+        )
+        update = found
+        isChecking = false
+        if manual {
+            if found == nil {
+                statusMessage = L10n.format(
+                    "settings.about.up_to_date",
+                    fallback: "Up to date on the %@ channel.",
+                    channel.displayName
+                )
+            } else {
+                statusMessage = nil
+            }
         }
     }
 
@@ -978,14 +1046,32 @@ struct AboutContent: View {
         if let update {
             SettingsCard(title: L10n.text("settings.about.update_available", fallback: "Update available")) {
                 VStack(alignment: .leading, spacing: NuvioTheme.spacing.sm) {
-                    Text("Version \(update.version)")
-                        .nuvioText(NuvioTextStyles.cardTitle)
-                        .foregroundStyle(colors.textPrimary)
-                    Text("""
-                    Nuvio cannot install this itself — a sideloaded app on tvOS has no way to \
-                    replace itself. Sideload it the way you installed this one; your \
-                    sideloading app will already be offering it if it follows the Nuvio source.
-                    """)
+                    HStack(spacing: NuvioTheme.spacing.sm) {
+                        Text("Version \(update.version)")
+                            .nuvioText(NuvioTextStyles.cardTitle)
+                            .foregroundStyle(colors.textPrimary)
+                        if update.isPrerelease {
+                            Text(L10n.text("settings.about.update_channel_beta", fallback: "Beta"))
+                                .nuvioText(NuvioTextStyles.badge)
+                                .foregroundStyle(colors.onSecondary)
+                                .padding(.horizontal, NuvioTheme.spacing.sm)
+                                .padding(.vertical, NuvioTheme.spacing.xxs)
+                                .background(
+                                    Capsule().fill(colors.secondary)
+                                )
+                        }
+                    }
+                    Text(
+                        update.isPrerelease
+                            ? L10n.text(
+                                "settings.about.update_sideload_beta_note",
+                                fallback: "Nuvio cannot install updates itself on tvOS. Download this prerelease IPA from GitHub Releases and sideload it manually."
+                            )
+                            : L10n.text(
+                                "settings.about.update_sideload_note",
+                                fallback: "Nuvio cannot install this itself — a sideloaded app on tvOS has no way to replace itself. Sideload it the way you installed this one; your sideloading app will already be offering it if it follows the Nuvio source."
+                            )
+                    )
                         .nuvioText(NuvioTextStyles.bodyCompact)
                         .foregroundStyle(colors.textSecondary)
                         .frame(maxWidth: dp(720), alignment: .leading)
