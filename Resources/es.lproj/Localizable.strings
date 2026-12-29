@@ -1596,3 +1596,17 @@
 "settings.about.update_view_details" = "Notas de la versión";
 "settings.about.update_ignore" = "Ignorar";
 "settings.about.update_banner_message" = "La versión %@ (%@) está disponible. Abre Acerca de para ver las notas de la versión e instalarla por sideloading.";
+"settings.layout.background_mode" = "Modo de fondo";
+"settings.layout.detail_background_mode" = "Modo de fondo en detalles";
+"option.background_mode_normal" = "Normal";
+"option.background_mode_normal_desc" = "Usar el fondo estándar de la aplicación.";
+"option.background_mode_cinematic" = "Cinematográfico";
+"option.background_mode_cinematic_desc" = "Mostrar un fondo suavemente desenfocado detrás de la página.";
+"option.background_mode_dominant_color" = "Color dominante";
+"option.background_mode_dominant_color_desc" = "Adaptar el fondo de la página al color principal de la imagen.";
+"option.sidebar_glass_none" = "Ninguno";
+"option.sidebar_glass_none_desc" = "Barra lateral sólida sin desenfoque.";
+"option.sidebar_glass_dark" = "Cristal oscuro";
+"option.sidebar_glass_dark_desc" = "Desenfocar y oscurecer la página detrás de la barra.";
+"option.sidebar_glass_light" = "Cristal claro";
+"option.sidebar_glass_light_desc" = "Cristal más luminoso que deja ver más de la página.";

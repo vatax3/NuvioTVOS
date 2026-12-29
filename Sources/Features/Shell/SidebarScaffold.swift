@@ -450,42 +450,85 @@ struct SidebarScaffold<Content: View>: View {
     @ViewBuilder
     private var panelBackground: some View {
         let shape = RoundedRectangle(cornerRadius: tokens.panelRadius, style: .continuous)
+        let glass = settings.layout.modernSidebarGlass
         if settings.layout.glassSidePanelEnabled {
-            shape
-                // The material must be the visible base layer.  Filling an opaque tint above
-                // it (as before) technically kept the blur in the hierarchy but hid all of
-                // its refraction, which made the menu read as a flat grey dialog.
-                .fill(settings.layout.modernSidebarBlurEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(colors.surface.opacity(0.82)))
-                .overlay {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [
-                                colors.glassPanelTop.opacity(0.42),
-                                colors.glassPanelBottom.opacity(0.22)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
+            switch glass {
+            case .none:
+                shape
+                    .fill(colors.surface.opacity(0.92))
+                    .overlay {
+                        shape.strokeBorder(colors.border.opacity(0.6), lineWidth: NuvioTheme.strokes.hairline)
+                    }
+                    .shadow(color: .black.opacity(0.34), radius: dp(18), y: dp(7))
+            case .dark:
+                shape
+                    // The material must be the visible base layer. Filling an opaque tint above
+                    // it (as before) technically kept the blur in the hierarchy but hid all of
+                    // its refraction, which made the menu read as a flat grey dialog.
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        shape.fill(
+                            LinearGradient(
+                                colors: [
+                                    colors.glassPanelTop.opacity(0.42),
+                                    colors.glassPanelBottom.opacity(0.22)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
                         )
-                    )
-                }
-                .overlay {
-                    // A single flat hairline reads as a border; glass reads as a lit edge, so
-                    // the stroke falls off from the top where the light is.
-                    shape.strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                .white.opacity(0.45),
-                                .white.opacity(0.12),
-                                .white.opacity(0.05)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: NuvioTheme.strokes.thin
-                    )
-                }
-                // Glass sits above the content rather than being painted into it.
-                .shadow(color: .black.opacity(0.34), radius: dp(18), y: dp(7))
+                    }
+                    .overlay {
+                        // A single flat hairline reads as a border; glass reads as a lit edge, so
+                        // the stroke falls off from the top where the light is.
+                        shape.strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    .white.opacity(0.45),
+                                    .white.opacity(0.12),
+                                    .white.opacity(0.05)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: NuvioTheme.strokes.thin
+                        )
+                    }
+                    // Glass sits above the content rather than being painted into it.
+                    .shadow(color: .black.opacity(0.34), radius: dp(18), y: dp(7))
+            case .light:
+                // Upstream 1.2.0-beta.11 (`SidebarGlass.LIGHT`): brighter glass that shows more
+                // of the page behind the sidebar while keeping icons and labels legible.
+                shape
+                    .fill(.thinMaterial)
+                    .overlay {
+                        shape.fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.18),
+                                    Color.white.opacity(0.08)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
+                    .overlay {
+                        shape.strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    .white.opacity(0.58),
+                                    .white.opacity(0.20),
+                                    .white.opacity(0.08)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: NuvioTheme.strokes.thin
+                        )
+                    }
+                    .shadow(color: .black.opacity(0.28), radius: dp(18), y: dp(7))
+            }
         } else {
             shape
                 .fill(colors.surface)

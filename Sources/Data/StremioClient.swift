@@ -162,7 +162,11 @@ struct AddonManifestDTO: Decodable {
     var resources: [AnyJSON]?
     var types: [String]?
     var idPrefixes: [String]?
-    var behaviorHints: AddonBehaviorHintsDTO?
+    /// Upstream 1.2.0-beta.11 (`AddonBehaviorHintsAdapterFactory.kt`): some addons return a
+    /// non-object JSON value (such as `[]` or `false`) for `behaviorHints`; ignore it instead
+    /// of rejecting the whole manifest.
+    private var rawBehaviorHints: Failable<AddonBehaviorHintsDTO>?
+    var behaviorHints: AddonBehaviorHintsDTO? { rawBehaviorHints?.value }
     var stremioAddonsConfig: StremioAddonsConfigDTO?
     var language: String?
     var configVersion: FlexibleInt64?
@@ -170,7 +174,8 @@ struct AddonManifestDTO: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, version, description, logo, background, catalogs, resources
-        case types, idPrefixes, behaviorHints, stremioAddonsConfig, language, configVersion
+        case types, idPrefixes, stremioAddonsConfig, language, configVersion
+        case rawBehaviorHints = "behaviorHints"
         case timestamp = "_timestamp"
     }
 }

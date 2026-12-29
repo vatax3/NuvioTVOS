@@ -134,6 +134,9 @@ final class DiscoverViewModel {
             } catch {
                 guard !Task.isCancelled else { return }
                 self.error = error.localizedDescription
+                // Upstream 1.2.0-beta.11 (2356231): stop automatic next-page requests after a
+                // page failure instead of looping forever while focus stays near the tail.
+                reachedEnd = true
             }
         }
     }

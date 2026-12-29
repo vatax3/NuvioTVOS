@@ -62,7 +62,7 @@ card is 252 pt here and occupies the identical fraction of the screen.
 
 ## Upstream parity
 
-Reconciled through NuvioTV **`1.2.0-beta.10`** (2026-12-24). That means every upstream release up
+Reconciled through NuvioTV **`1.2.0-beta.11`** (2026-12-29). That means every upstream release up
 to that tag has been read and each change ported, judged not applicable, or declined with a reason
 — not that the two apps have the same feature set, which they cannot. The version lines are
 independent on purpose.
@@ -98,9 +98,9 @@ independent on purpose.
 
 | Screen | Notes |
 | --- | --- |
-| Shell | Modern floating pill that blooms into the glass sidebar panel on D-pad Left, or a hidden sidebar for full-width content; classic always-open rail as an option |
-| Home | All three layouts — Modern (full-bleed hero), Classic, Grid |
-| Detail | Hero + actions (including personal 1–10 viewer ratings), seasons/episodes (with optional season posters), cast, networks/studios, collections, comments, More like this |
+| Shell | Modern floating pill that blooms into the glass sidebar panel (solid, dark glass, or light glass) on D-pad Left, or a hidden sidebar for full-width content; classic always-open rail as an option |
+| Home | All three layouts — Modern (full-bleed hero with Normal, Cinematic, and Dominant Color background modes), Classic, Grid |
+| Detail | Hero (with Normal, Cinematic, and Dominant Color background modes) + actions (including personal 1–10 viewer ratings), seasons/episodes (with optional season posters), cast, networks/studios, collections, comments, More like this |
 | Cast | Person photo, biography and filmography (TMDB) |
 | Browse | Paged TMDB listings for a network or studio |
 | Streams | Grouped per addon, per scraper and per personal media server, quality/HDR/codec/size/seeder chips, debrid cache state, resume progress for what you are part-way through |

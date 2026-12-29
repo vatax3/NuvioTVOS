@@ -1596,3 +1596,17 @@
 "settings.about.update_view_details" = "Catatan rilis";
 "settings.about.update_ignore" = "Abaikan";
 "settings.about.update_banner_message" = "Versi %@ (%@) tersedia. Buka Tentang untuk melihat catatan rilis dan memasangnya.";
+"settings.layout.background_mode" = "Background Mode";
+"settings.layout.detail_background_mode" = "Details background mode";
+"option.background_mode_normal" = "Normal";
+"option.background_mode_normal_desc" = "Use the standard app background.";
+"option.background_mode_cinematic" = "Cinematic";
+"option.background_mode_cinematic_desc" = "Show a soft blurred backdrop behind the page.";
+"option.background_mode_dominant_color" = "Dominant Color";
+"option.background_mode_dominant_color_desc" = "Match the page background to the main color from the backdrop.";
+"option.sidebar_glass_none" = "None";
+"option.sidebar_glass_none_desc" = "Solid sidebar without blur.";
+"option.sidebar_glass_dark" = "Dark glass";
+"option.sidebar_glass_dark_desc" = "Blur the page behind the sidebar and darken it.";
+"option.sidebar_glass_light" = "Light glass";
+"option.sidebar_glass_light_desc" = "Brighter glass that shows more of the page.";

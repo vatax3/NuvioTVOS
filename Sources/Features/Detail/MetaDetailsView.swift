@@ -143,19 +143,14 @@ struct MetaDetailsView: View {
     /// menu column, so a backdrop that stops at the column leaves a hard vertical seam and a
     /// tenth of the screen of flat grey. `bleed` gives that back — see `bleedingLeading`.
     private func backdrop(size: CGSize, bleed: CGFloat) -> some View {
-        let width = size.width + max(0, bleed)
-        return ZStack(alignment: .topLeading) {
-            RemoteImage(url: model.meta?.backdropUrl ?? request.heroBackdropUrl, contentMode: .fill) {
-                colors.background
-            }
-            .frame(width: width, height: size.height)
-            .clipped()
-
-            ModernHeroGradient(background: colors.background, fullScreen: true)
-                .frame(width: width, height: size.height)
-        }
-        .frame(width: width, height: size.height)
-        .bleedingLeading(by: bleed)
+        ArtworkBackdropView(
+            url: model.meta?.backdropUrl ?? request.heroBackdropUrl,
+            mode: settings.layout.detailBackgroundMode,
+            fullScreen: true,
+            size: size,
+            bleed: bleed,
+            background: colors.background
+        )
     }
 
     // MARK: Content
@@ -973,11 +968,26 @@ struct TrailerItem: Identifiable, Hashable {
 
     var id: String { directURL ?? youTubeId }
 
-    var title: String { name ?? kind?.capitalized ?? L10n.text("detail.trailer") }
+    /// Port of upstream's `localizedTrailerType` (1.2.0-beta.11, `40c50a1`): translate literal
+    /// `"Trailer"` types into the viewer's language instead of showing untranslated English.
+    static func localizedType(_ raw: String?, trailerLabel: String = L10n.text("detail.trailer")) -> String? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else { return nil }
+        if trimmed.caseInsensitiveCompare("Trailer") == .orderedSame {
+            return trailerLabel
+        }
+        return trimmed.capitalized
+    }
+
+    var title: String {
+        name?.nilIfBlank
+            ?? Self.localizedType(kind)
+            ?? L10n.text("detail.trailer")
+    }
 
     var subtitle: String? {
         if let desc = description?.nilIfBlank { return desc }
-        return [kind?.capitalized, language?.uppercased()].compactMap { $0 }.joined(separator: " • ").nilIfBlank
+        return [Self.localizedType(kind), language?.uppercased()].compactMap { $0 }.joined(separator: " • ").nilIfBlank
     }
 
     /// YouTube serves a still for any video id at a stable path, so a trailer row needs no

@@ -1596,3 +1596,17 @@
 "settings.about.update_view_details" = "Releaseopmerkingen";
 "settings.about.update_ignore" = "Negeren";
 "settings.about.update_banner_message" = "Versie %@ (%@) is beschikbaar. Open Over om de release-opmerkingen te bekijken en deze te sideloaden.";
+"settings.layout.background_mode" = "Achtergrondmodus";
+"settings.layout.detail_background_mode" = "Achtergrondmodus details";
+"option.background_mode_normal" = "Normaal";
+"option.background_mode_normal_desc" = "Gebruik de standaard app-achtergrond.";
+"option.background_mode_cinematic" = "Filmisch";
+"option.background_mode_cinematic_desc" = "Toon een zacht vervaagde achtergrond achter de pagina.";
+"option.background_mode_dominant_color" = "Dominante kleur";
+"option.background_mode_dominant_color_desc" = "Stem de pagina-achtergrond af op de hoofdkleur van de afbeelding.";
+"option.sidebar_glass_none" = "Geen";
+"option.sidebar_glass_none_desc" = "Effen zijbalk zonder vervaging.";
+"option.sidebar_glass_dark" = "Donker glas";
+"option.sidebar_glass_dark_desc" = "Vervaag en verdonker de pagina achter de zijbalk.";
+"option.sidebar_glass_light" = "Licht glas";
+"option.sidebar_glass_light_desc" = "Helderder glas dat meer van de pagina laat zien.";

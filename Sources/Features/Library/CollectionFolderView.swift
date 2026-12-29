@@ -67,7 +67,7 @@ final class CollectionFolderViewModel {
         guard let current = tabs.firstIndex(where: { $0.id == tabId }) else { return }
         tabs[current].isLoading = false
         tabs[current].page = nextPage
-        tabs[current].unavailable = page.unavailable
+        if nextPage == 1 { tabs[current].unavailable = page.unavailable }
         tabs[current].hasMore = page.hasMore
         var seen = Set(tabs[current].items.map(\.rowKey))
         tabs[current].items += page.items.filter { seen.insert($0.rowKey).inserted }

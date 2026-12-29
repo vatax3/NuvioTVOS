@@ -222,13 +222,16 @@ struct RootView: View {
         .onChange(of: rewatchConsent.question) { _, question in
             if question != nil { rewatchConsent.markShown() }
         }
-        .onChange(of: mediaServers.localChangeVersion) { _, _ in
-            syncAccount()
-        }
-        .onOpenURL { url in
-            guard let deepLink = DeepLink.parse(url) else { return }
-            router.open(deepLink)
-        }
+        .modifier(RootSyncObservers(
+            mediaServersVersion: mediaServers.localChangeVersion,
+            watchProgressSource: settings.tracking.watchProgressSource,
+            librarySourceMode: settings.tracking.librarySourceMode,
+            syncAccount: syncAccount,
+            onOpenURL: { url in
+                guard let deepLink = DeepLink.parse(url) else { return }
+                router.open(deepLink)
+            }
+        ))
     }
 
     private func checkLaunchUpdateIfNeeded() async {
@@ -380,5 +383,31 @@ struct StartupSplashView: View {
             }
         }
         .accessibilityIdentifier("startup.splash")
+    }
+}
+
+/// Extracted from `RootView.body` to keep SwiftUI's modifier-chain type-checking fast.
+private struct RootSyncObservers: ViewModifier {
+    let mediaServersVersion: Int
+    let watchProgressSource: WatchProgressSource
+    let librarySourceMode: LibrarySourceMode
+    let syncAccount: () -> Void
+    let onOpenURL: (URL) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: mediaServersVersion) { _, _ in
+                syncAccount()
+            }
+            // Upstream 1.2.0-beta.11 (834f81e, 9139fb4): switching watch progress or library back
+            // to Nuvio Sync pulls remote state right away; `PreferenceStore` stamped
+            // `settingsUpdatedAt` on the write so `syncSettings` pushes the new choice.
+            .onChange(of: watchProgressSource) { _, source in
+                if source == .local { syncAccount() }
+            }
+            .onChange(of: librarySourceMode) { _, mode in
+                if mode == .local { syncAccount() }
+            }
+            .onOpenURL(perform: onOpenURL)
     }
 }

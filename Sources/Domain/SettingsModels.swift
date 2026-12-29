@@ -469,6 +469,60 @@ enum SidebarCollapsedStyle: String, SettingsOption {
     }
 }
 
+/// Port of upstream's `BackgroundMode` (`home_background_mode` / `detail_background_mode`,
+/// 1.2.0-beta.11): how artwork fills the page behind Home and Details.
+enum BackgroundMode: String, SettingsOption {
+    case normal = "NORMAL"
+    case cinematic = "CINEMATIC"
+    case dominantColor = "DOMINANT_COLOR"
+
+    var displayName: String {
+        switch self {
+        case .normal: return L10n.text("option.background_mode_normal", fallback: "Normal")
+        case .cinematic: return L10n.text("option.background_mode_cinematic", fallback: "Cinematic")
+        case .dominantColor: return L10n.text("option.background_mode_dominant_color", fallback: "Dominant Color")
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .normal:
+            return L10n.text("option.background_mode_normal_desc", fallback: "Use the standard app background.")
+        case .cinematic:
+            return L10n.text("option.background_mode_cinematic_desc", fallback: "Show a soft blurred backdrop behind the page.")
+        case .dominantColor:
+            return L10n.text("option.background_mode_dominant_color_desc", fallback: "Match the page background to the main color from the backdrop.")
+        }
+    }
+}
+
+/// Port of upstream's `SidebarGlass` (`modern_sidebar_glass`, 1.2.0-beta.11): solid, dark glass,
+/// or light glass for the modern sidebar panel.
+enum SidebarGlass: String, SettingsOption {
+    case none = "NONE"
+    case dark = "DARK"
+    case light = "LIGHT"
+
+    var displayName: String {
+        switch self {
+        case .none: return L10n.text("option.sidebar_glass_none", fallback: "None")
+        case .dark: return L10n.text("option.sidebar_glass_dark", fallback: "Dark glass")
+        case .light: return L10n.text("option.sidebar_glass_light", fallback: "Light glass")
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .none:
+            return L10n.text("option.sidebar_glass_none_desc", fallback: "Solid sidebar without blur.")
+        case .dark:
+            return L10n.text("option.sidebar_glass_dark_desc", fallback: "Blur the page behind the sidebar and darken it.")
+        case .light:
+            return L10n.text("option.sidebar_glass_light_desc", fallback: "Brighter glass that shows more of the page.")
+        }
+    }
+}
+
 enum DiscoverLocation: String, SettingsOption {
     case sidebar = "SIDEBAR"
     case searchTab = "SEARCH"

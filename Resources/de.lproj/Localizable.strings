@@ -1596,3 +1596,17 @@
 "settings.about.update_view_details" = "View details";
 "settings.about.update_ignore" = "Ignorieren";
 "settings.about.update_banner_message" = "Version %@ (%@) ist verfügbar. Öffne „Über“, um die Versionshinweise zu lesen und sie per Sideloading zu installieren.";
+"settings.layout.background_mode" = "Hintergrundmodus";
+"settings.layout.detail_background_mode" = "Detail-Hintergrundmodus";
+"option.background_mode_normal" = "Normal";
+"option.background_mode_normal_desc" = "Standard-App-Hintergrund verwenden.";
+"option.background_mode_cinematic" = "Kino";
+"option.background_mode_cinematic_desc" = "Weichgezeichneten Hintergrund hinter der Seite anzeigen.";
+"option.background_mode_dominant_color" = "Dominante Farbe";
+"option.background_mode_dominant_color_desc" = "Seitenhintergrund an die Hauptfarbe des Bildes anpassen.";
+"option.sidebar_glass_none" = "Keine";
+"option.sidebar_glass_none_desc" = "Feste Seitenleiste ohne Weichzeichnung.";
+"option.sidebar_glass_dark" = "Dunkles Glas";
+"option.sidebar_glass_dark_desc" = "Seite hinter der Seitenleiste weichzeichnen und abdunkeln.";
+"option.sidebar_glass_light" = "Helles Glas";
+"option.sidebar_glass_light_desc" = "Helleres Glas, das mehr von der Seite zeigt.";

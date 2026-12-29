@@ -548,22 +548,15 @@ struct ModernHomeContent: View {
     /// over them, so the artwork — and the gradient that keeps the menu legible on top of it —
     /// runs to the physical edge of the panel.
     private func heroBackdrop(size: CGSize, bleed: CGFloat) -> some View {
-        let width = size.width + max(0, bleed)
-        let height = fullScreenBackdrop ? size.height : size.height * 0.82
-
-        return ZStack(alignment: .topLeading) {
-            RemoteImage(url: model.heroItem?.backdropUrl, contentMode: .fill) {
-                colors.background
-            }
-            .frame(width: width, height: height, alignment: .top)
-            .clipped()
-            .animation(NuvioMotion.slowTween, value: model.heroItem?.rowKey)
-
-            ModernHeroGradient(background: colors.background, fullScreen: fullScreenBackdrop)
-                .frame(width: width, height: height)
-        }
-        .frame(width: width, height: size.height, alignment: .top)
-        .bleedingLeading(by: bleed)
+        ArtworkBackdropView(
+            url: model.heroItem?.backdropUrl,
+            mode: settings.layout.homeBackgroundMode,
+            fullScreen: fullScreenBackdrop,
+            size: size,
+            bleed: bleed,
+            background: colors.background,
+            animationKey: model.heroItem?.rowKey
+        )
     }
 }
 

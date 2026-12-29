@@ -1566,6 +1566,21 @@ actor SkipIntroClient {
     /// heard of is asked about once rather than on every episode.
     private var animeSkipShowCache: [String: [String]] = [:]
 
+    private let fetchAniSkip: @Sendable (String) async throws -> AniSkipResponse
+    private let postAnimeSkip: @Sendable (String, [String: String], AnimeSkipRequest) async throws -> AnimeSkipResponse
+
+    init(
+        fetchAniSkip: (@Sendable (String) async throws -> AniSkipResponse)? = nil,
+        postAnimeSkip: (@Sendable (String, [String: String], AnimeSkipRequest) async throws -> AnimeSkipResponse)? = nil
+    ) {
+        self.fetchAniSkip = fetchAniSkip ?? { url in
+            try await IntegrationHTTP.get(url, as: AniSkipResponse.self)
+        }
+        self.postAnimeSkip = postAnimeSkip ?? { url, headers, body in
+            try await IntegrationHTTP.post(url, headers: headers, json: body, as: AnimeSkipResponse.self)
+        }
+    }
+
     /// One season's worth of the anime id mappings, as ARM returns them.
     struct ArmEntry: Decodable, Sendable {
         let myanimelist: Int?
@@ -1573,6 +1588,9 @@ actor SkipIntroClient {
     }
 
     /// AniSkip is keyed by MyAnimeList id; the ARM service maps IMDb ids across to MAL.
+    ///
+    /// Upstream 1.2.0-beta.11 (`46532eb`): a 404 is cached so an episode without skip times is
+    /// asked for once, while a transport or 5xx failure is left uncached so the next lookup retries.
     func segments(malId: Int, episode: Int, episodeLength: Double) async -> [SkipSegment] {
         let key = "\(malId)-\(episode)"
         if let hit = cache[key] { return hit }
@@ -1583,10 +1601,17 @@ actor SkipIntroClient {
         let url = "https://api.aniskip.com/v2/skip-times/\(malId)/\(episode)"
             + "?\(types)&episodeLength=\(Int(episodeLength))"
 
-        guard let response = try? await IntegrationHTTP.get(url, as: AniSkipResponse.self) else { return [] }
-        let segments = Self.segments(from: response)
-        cache[key] = segments
-        return segments
+        do {
+            let response = try await fetchAniSkip(url)
+            let segments = Self.segments(from: response)
+            cache[key] = segments
+            return segments
+        } catch StremioError.http(404, _) {
+            cache[key] = []
+            return []
+        } catch {
+            return []
+        }
     }
 
     /// AniSkip answers in camelCase. Decoded as snake_case it did not fail — the fields simply
@@ -1813,11 +1838,10 @@ actor SkipIntroClient {
         for showId in await animeSkipShowIds(anilistId: anilistId, clientId: trimmed) {
             let query = "{ findEpisodesByShowId(showId: \"\(showId)\") "
                 + "{ season number baseDuration timestamps { at type { name } } } }"
-            guard let response = try? await IntegrationHTTP.post(
+            guard let response = try? await postAnimeSkip(
                 Self.animeSkipEndpoint,
-                headers: ["X-Client-ID": trimmed],
-                json: AnimeSkipRequest(query: query),
-                as: AnimeSkipResponse.self
+                ["X-Client-ID": trimmed],
+                AnimeSkipRequest(query: query)
             ) else { continue }
 
             let segments = Self.segments(
@@ -1941,15 +1965,18 @@ actor SkipIntroClient {
         if let hit = animeSkipShowCache[key] { return hit }
 
         let query = "{ findShowsByExternalId(service: ANILIST, serviceId: \"\(anilistId)\") { id } }"
-        let response = try? await IntegrationHTTP.post(
+        guard let response = try? await postAnimeSkip(
             Self.animeSkipEndpoint,
-            headers: ["X-Client-ID": clientId],
-            json: AnimeSkipRequest(query: query),
-            as: AnimeSkipResponse.self
-        )
-        let ids = response?.data?.findShowsByExternalId?.map(\.id) ?? []
-        // A miss is worth remembering: without this, a title Anime-Skip has never heard of costs
-        // a round trip on every single episode.
+            ["X-Client-ID": clientId],
+            AnimeSkipRequest(query: query)
+        ), let shows = response.data?.findShowsByExternalId else {
+            // Upstream 1.2.0-beta.11 (46532eb): leave transport / server failures uncached so a
+            // later lookup retries instead of sticking on an empty list for the whole session.
+            return []
+        }
+        let ids = shows.map(\.id)
+        // A confirmed miss is worth remembering: without this, a title Anime-Skip has never heard
+        // of costs a round trip on every single episode.
         animeSkipShowCache[key] = ids
         return ids
     }
@@ -2028,10 +2055,14 @@ actor SkipIntroClient {
         if let cached = simklRedirectCache[cacheKey], let cached { redirect = cached }
         else if simklRedirectCache[cacheKey] != nil { return nil }
         else {
-            let located = await Self.simklRedirect(imdbId: imdbId, clientId: clientId)
-            simklRedirectCache[cacheKey] = located
-            guard let located else { return nil }
-            redirect = located
+            do {
+                let located = try await simklRedirectLookupThrowing(source: "imdb", id: imdbId, clientId: clientId)
+                simklRedirectCache[cacheKey] = located
+                guard let located else { return nil }
+                redirect = located
+            } catch {
+                return nil
+            }
         }
 
         let common = "client_id=\(clientId)"
@@ -2041,11 +2072,11 @@ actor SkipIntroClient {
         )
 
         var mappings = simklEpisodeCache[redirect.simklId]
-        if mappings == nil {
-            let episodes = (try? await IntegrationHTTP.get(
-                "https://api.simkl.com/\(redirect.type)/episodes/\(redirect.simklId)?\(common)",
-                as: [SimklEpisode].self
-            )) ?? []
+        if mappings == nil,
+           let episodes = try? await IntegrationHTTP.get(
+               "https://api.simkl.com/\(redirect.type)/episodes/\(redirect.simklId)?\(common)",
+               as: [SimklEpisode].self
+           ) {
             mappings = SimklIdResolution.mappings(
                 from: episodes.map { ($0.episode, $0.tvdb?.season, $0.tvdb?.episode) }
             )
@@ -2095,10 +2126,14 @@ actor SkipIntroClient {
         if let cached = simklRedirectCache[cacheKey], let cached { redirect = cached }
         else if simklRedirectCache[cacheKey] != nil { return nil }
         else {
-            let located = await simklRedirectLookup(source: source, id: id, clientId: clientId)
-            simklRedirectCache[cacheKey] = located
-            guard let located else { return nil }
-            redirect = located
+            do {
+                let located = try await simklRedirectLookupThrowing(source: source, id: id, clientId: clientId)
+                simklRedirectCache[cacheKey] = located
+                guard let located else { return nil }
+                redirect = located
+            } catch {
+                return nil
+            }
         }
 
         let common = "client_id=\(clientId)"
@@ -2107,11 +2142,11 @@ actor SkipIntroClient {
             as: SimklDetails.self
         )
         var mappings = simklEpisodeCache[redirect.simklId]
-        if mappings == nil {
-            let episodes = (try? await IntegrationHTTP.get(
-                "https://api.simkl.com/\(redirect.type)/episodes/\(redirect.simklId)?\(common)",
-                as: [SimklEpisode].self
-            )) ?? []
+        if mappings == nil,
+           let episodes = try? await IntegrationHTTP.get(
+               "https://api.simkl.com/\(redirect.type)/episodes/\(redirect.simklId)?\(common)",
+               as: [SimklEpisode].self
+           ) {
             mappings = SimklIdResolution.mappings(
                 from: episodes.map { ($0.episode, $0.tvdb?.season, $0.tvdb?.episode) }
             )
@@ -2141,6 +2176,14 @@ func simklRedirectLookup(
 func simklRedirectLookup(
     source: String, id: String, clientId: String
 ) async -> SimklIdResolution.Redirect? {
+    (try? await simklRedirectLookupThrowing(source: source, id: id, clientId: clientId)) ?? nil
+}
+
+/// Throwing variant that distinguishes a transport / server error (throws, so callers do not
+/// cache a miss) from a confirmed non-matching redirect or 404 (returns `nil`).
+func simklRedirectLookupThrowing(
+    source: String, id: String, clientId: String
+) async throws -> SimklIdResolution.Redirect? {
     guard let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
           let url = URL(
             string: "https://api.simkl.com/redirect?to=simkl&\(source)=\(encoded)&client_id=\(clientId)"
@@ -2150,10 +2193,16 @@ func simklRedirectLookup(
         configuration: .ephemeral, delegate: NoRedirectDelegate(), delegateQueue: nil
     )
     defer { session.finishTasksAndInvalidate() }
-    guard let (_, response) = try? await session.data(from: url),
-          let http = response as? HTTPURLResponse,
+    let (_, response) = try await session.data(from: url)
+    guard let http = response as? HTTPURLResponse else {
+        throw StremioError.http(0, url.absoluteString)
+    }
+    if http.statusCode == 404 { return nil }
+    guard (300..<400).contains(http.statusCode),
           let location = http.value(forHTTPHeaderField: "Location")
-    else { return nil }
+    else {
+        throw StremioError.http(http.statusCode, url.absoluteString)
+    }
     return SimklIdResolution.parseRedirect(location: location)
 }
 

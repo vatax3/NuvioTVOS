@@ -49,6 +49,22 @@ final class LayoutSettingsStore: PreferenceStore {
         set { setBool("modern_sidebar_blur_enabled", newValue) }
     }
 
+    /// Port of upstream's `modernSidebarGlass` (`LayoutPreferenceDataStore.kt`, 1.2.0-beta.11):
+    /// coupled with `modern_sidebar_blur_enabled` so an earlier blur-on install opens as Dark glass
+    /// and toggling off preserves the chosen glass variant in sync.
+    var modernSidebarGlass: SidebarGlass {
+        get {
+            guard modernSidebarBlurEnabled else { return .none }
+            return option("modern_sidebar_glass", default: .dark)
+        }
+        set {
+            modernSidebarBlurEnabled = newValue != .none
+            if newValue != .none {
+                setOption("modern_sidebar_glass", newValue)
+            }
+        }
+    }
+
     /// No icon column while closed: content runs full width and a leftward move from the edge
     /// brings the menu in. tvOS-only, so it lives under its own key rather than stretching
     /// Android's boolean.
@@ -86,6 +102,20 @@ final class LayoutSettingsStore: PreferenceStore {
     var modernHeroFullScreenBackdrop: Bool {
         get { bool("modern_hero_full_screen_backdrop", default: true) }
         set { setBool("modern_hero_full_screen_backdrop", newValue) }
+    }
+
+    /// `home_background_mode` (upstream 1.2.0-beta.11): how artwork fills Modern Home behind the
+    /// hero and rails (`NORMAL`, `CINEMATIC`, `DOMINANT_COLOR`).
+    var homeBackgroundMode: BackgroundMode {
+        get { option("home_background_mode", default: .normal) }
+        set { setOption("home_background_mode", newValue) }
+    }
+
+    /// `detail_background_mode` (upstream 1.2.0-beta.11): how artwork fills Details behind the
+    /// hero and sections (`NORMAL`, `CINEMATIC`, `DOMINANT_COLOR`).
+    var detailBackgroundMode: BackgroundMode {
+        get { option("detail_background_mode", default: .normal) }
+        set { setOption("detail_background_mode", newValue) }
     }
 
     var classicFocusGradientEnabled: Bool {

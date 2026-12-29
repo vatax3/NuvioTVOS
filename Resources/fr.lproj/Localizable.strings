@@ -1694,3 +1694,17 @@
 "settings.about.update_view_details" = "Voir les détails";
 "settings.about.update_ignore" = "Ignorer cette version";
 "settings.about.update_banner_message" = "La version %@ (%@) est disponible. Ouvrez À propos pour lire les notes de version et l’installer par sideloading.";
+"settings.layout.background_mode" = "Mode d’arrière-plan";
+"settings.layout.detail_background_mode" = "Arrière-plan de la fiche";
+"option.background_mode_normal" = "Normal";
+"option.background_mode_normal_desc" = "Utiliser l’arrière-plan standard de l’application.";
+"option.background_mode_cinematic" = "Cinéma";
+"option.background_mode_cinematic_desc" = "Afficher un fond flouté doux derrière la page.";
+"option.background_mode_dominant_color" = "Couleur dominante";
+"option.background_mode_dominant_color_desc" = "Adapter le fond de la page à la couleur principale de l’image.";
+"option.sidebar_glass_none" = "Aucun";
+"option.sidebar_glass_none_desc" = "Barre latérale opaque sans flou.";
+"option.sidebar_glass_dark" = "Verre sombre";
+"option.sidebar_glass_dark_desc" = "Flouter et assombrir la page derrière la barre.";
+"option.sidebar_glass_light" = "Verre clair";
+"option.sidebar_glass_light_desc" = "Verre plus lumineux laissant davantage paraître la page.";

@@ -2101,23 +2101,6 @@ switching on an Apple TV.
 Still open: night mode (blocked on rebuilding FFmpeg/`Libavfilter` with a compressor/limiter) and
 ambient mode (deferred).
 
-## Backlog: stable and beta update channels (1.0.88)
-
-Ported from upstream `1.2.0-beta.10` (`UpdateChannel.kt`, `VersionUtils.kt`, `ReleaseSelector.kt`,
-`UpdateBannerPolicy.kt`, `UpdatePreferences.kt`, `UpdateChannelSettings.kt`). Notification-only
-adaptation for tvOS sideloading. The marker in [UPSTREAM-PARITY.md](UPSTREAM-PARITY.md) stays at
-`1.2.0-beta.10`.
-
-| Upstream | Ours |
-|---|---|
-| **`UpdateChannel`, `SemanticVersion` & `ReleaseSelector`** (`UpdateChannel.kt`, `VersionUtils.kt`, `ReleaseSelector.kt`) | **Ported.** `UpdateChannel` (`.stable` / `.beta`, defaulting to `.beta` on prerelease builds), `SemanticVersion` (SemVer 2.0.0 prerelease ordering plus 2-part compatibility), and `AppUpdateCheck.newest(inGitHubReleases:channel:)` (`AppUpdateCheck.swift:12-265`). Stable reads the canonical AltStore feed (`altstore-source.json`); Beta reads GitHub Releases (including prereleases with an `.ipa` asset) and falls back to the AltStore feed if GitHub cannot be reached, keeping unstable builds out of the shared AltStore feed. |
-| **`UpdatePreferences` & `UpdateBannerPolicy`** (`UpdatePreferences.kt`, `UpdateBannerPolicy.kt`) | **Ported.** Device-local `update_channel`, `update_banner_enabled` (default on) and `ignored_release_tag` in `SettingsStore` (`SettingsStore.swift:136-153`), excluded from profile settings sync in `SettingsBlob.isExcluded` (`SettingsBlob.swift:121`), evaluated through `UpdateBannerPolicy.shouldShow` (`AppUpdateCheck.swift:138`). |
-| **About settings & launch notification** (`UpdateChannelSettings.kt`, `UpdateBanner.kt`) | **Ported (notifications only).** About screen adds an Updates card with Stable/Beta picker, Automatic update banner toggle, manual Check for updates row, and a Beta badge on prerelease update cards (`SettingsView.swift:922-1091`). `RootView.checkLaunchUpdateIfNeeded` checks once at launch and shows a non-playback alert with *View details* (`router.push(.about)`), *Ignore this version*, and *Not now* (`RootView.swift:48-84`, `:200-217`). Auto-download / auto-install / dex optimisation remain N/A on tvOS. |
-
-Unverified on hardware: live beta prerelease detection against a published GitHub prerelease tag on a physical Apple TV.
-
-Still open: night mode (impossible on AetherEngine's passthrough path; blocked on libmpv by `Libavfilter` lacking a compressor/limiter) and ambient mode (deferred).
-
 ## Window: 1.2.0-beta.9 → 1.2.0-beta.10 (1.0.87)
 
 Reconciled against `NuvioMedia/NuvioTV` `1.2.0-beta.10` (2026-12-24). Manifest regenerated
@@ -2164,5 +2147,37 @@ adaptation for tvOS sideloading. The marker in [UPSTREAM-PARITY.md](UPSTREAM-PAR
 | **About settings & launch notification** (`UpdateChannelSettings.kt`, `UpdateBanner.kt`) | **Ported (notifications only).** About screen adds an Updates card with Stable/Beta picker, Automatic update banner toggle, manual Check for updates row, and a Beta badge on prerelease update cards (`SettingsView.swift:922-1091`). `RootView.checkLaunchUpdateIfNeeded` checks once at launch and shows a non-playback alert with *View details* (`router.push(.about)`), *Ignore this version*, and *Not now* (`RootView.swift:48-84`, `:200-217`). Auto-download / auto-install / dex optimisation remain N/A on tvOS. |
 
 Unverified on hardware: live beta prerelease detection against a published GitHub prerelease tag on a physical Apple TV.
+
+Still open: night mode (impossible on AetherEngine's passthrough path; blocked on libmpv by `Libavfilter` lacking a compressor/limiter) and ambient mode (deferred).
+
+## Window: 1.2.0-beta.10 → 1.2.0-beta.11 (1.0.89)
+
+Reconciled against `NuvioMedia/NuvioTV` `1.2.0-beta.11` (2026-12-29): 78 commits, 121 files, read
+through the compare API. Manifest regenerated (`UpstreamSettingsManifest.swift`, 309 keys across
+13 features — 3 new keys: `home_background_mode`, `detail_background_mode`, `modern_sidebar_glass`).
+
+| Upstream | Ours |
+|---|---|
+| **Background modes for Home and Details** (`home_background_mode`, `detail_background_mode`, `3d198dc`, `4f06e82`, `a261daf`) | **Ported.** `BackgroundMode` (`SettingsModels.swift:474`), `LayoutSettingsStore.homeBackgroundMode` / `detailBackgroundMode` (`LayoutSettingsStore.swift:109`, `:116`), `ArtworkDominantColor` (upstream's `DOMINANT_BLEND = 0.42`, `MAX_DOMINANT_LUMINANCE = 0.06` linear clamp) and `ArtworkBackdropView` (`ArtworkBackground.swift:10`, `:191`) wired into `ModernHomeContent` (`HomeView.swift:551`), `MetaDetailsView` (`MetaDetailsView.swift:146`), and Layout Settings (`SettingsView.swift:693`, `:870`). Pinned by `Upstream120Beta11Tests`. |
+| **Dark or light glass for the modern sidebar** (`modern_sidebar_glass`, `611e638`) | **Ported.** `SidebarGlass` (`SettingsModels.swift:501`), `LayoutSettingsStore.modernSidebarGlass` (`LayoutSettingsStore.swift:55`) coupled to `modern_sidebar_blur_enabled` with upstream's exact two-key read/write rule, rendered in `SidebarScaffold.panelBackground` (`SidebarScaffold.swift:453`) with solid / dark glass / light glass materials, and exposed in Layout → Sidebar (`SettingsView.swift:706`). |
+| **Accept manifests whose `behaviorHints` is not an object** (`866933b`) | **Ported (same defect).** `AddonManifestDTO.rawBehaviorHints` (`StremioClient.swift:168`) now decodes through `Failable<AddonBehaviorHintsDTO>?`, returning `nil` for non-object JSON values instead of failing manifest decode. |
+| **Translate the trailer type on trailer cards and in the player** (`40c50a1`) | **Ported (same defect).** `TrailerItem.localizedType` (`MetaDetailsView.swift:973`) translates `"Trailer"` case-insensitively through `detail.trailer` for card titles, subtitles, and the in-app trailer player title. |
+| **Look up skip times again after a failed request** (`46532eb`) | **Ported (same defect).** `SkipIntroClient` (`IntegrationClients.swift:1594`, `:1963`, `:2184`) now caches confirmed 404 / empty results while leaving transport and 5xx failures uncached across AniSkip, Anime-Skip show lookup, and Simkl redirect/episode lookups. |
+| **Stop requesting a failed next page without end** (`2356231`) | **Ported (same defect in Discover).** `DiscoverViewModel.loadMore` (`DiscoverView.swift:139`) now sets `reachedEnd = true` on page failure; `CollectionFolderViewModel.loadMore` (`CollectionFolderView.swift:70`) preserves earlier pages' availability state while `hasMore = false` already halted paging; `HomeViewModel`, `CatalogFullView`, and `CommentsViewModel` already stopped on failure. |
+| **Keep Nuvio Sync selected and load its progress** (`834f81e`, `9139fb4`) | **Ported.** `RootSyncObservers` (`RootView.swift:390`) triggers `syncAccount()` immediately when switching watch progress back to Nuvio Sync (`.local`) or library back to Nuvio Library (`.local`); `PreferenceStore` stamps `settingsUpdatedAt` on write so `syncSettings` pushes the new choice rather than overwriting it, and `syncWatchProgress` merges by `updatedAt` without wiping local rows. |
+| **Keep the chosen audio track when the player is rebuilt** (`7f76960`) | **Already true here.** Every audio selection is immediately saved to `TrackPreferenceStore` (`PlayerChrome.swift:569`) and restored on `start()` (`PlayerChrome.swift:494`) across engine rebuilds and fallbacks. |
+| **Read back the completion bar saved with a progress row** (`c2ce0a6`) | **Already true in effect.** `WatchProgress` stores no per-row threshold snapshot; every completion check reads `AppSettings.watchedThreshold` live for the active progress source (`SettingsStore.swift:202`). |
+| **Open the current episode's streams on Back from a playback error** (`b2ba479`, `67d932c`) | **Already true here.** Next episodes open their own `StreamsView` (`PlayerView.swift:2400`) rather than mutating the episode in place on top of an older stream list. |
+| **Keep the next profile's plugins when a refresh crosses a profile switch** (`d2f9fc5`) | **Already true here.** Each profile mounts its own `PluginStore` instance (rebuilt on `.id(activeProfileId)` in `NuvioApp.swift:77`) backed by profile-scoped `UserDefaults`. |
+| **Keep age rating and language when ratings arrive** (`aef36f3`) | **Already true here.** Hero `mdbListRatings` sits in independent view state (`HomeView.swift:639`) and never overwrites `heroEnrichments`. |
+| **Open long running series with less main thread work** (`4c8afa5`) | **Already true here.** TMDB cast is already capped at 30 members (`IntegrationClients.swift:322`) and `VideoDateParser` uses cached ISO/date formatters without per-episode timezone lookups. |
+| **Added stored ratings with the first details frame** (`a17aa85`) | **N/A.** Upstream's 12-hour `MdbListRatingsDiskCache`; our `MDBListClient.ratingsCache` (`MDBListClient.swift:31`) is an in-memory actor cache and Details loads ratings asynchronously beside the hero without shifting layout. |
+| **Play a video file served at a playlist address** (`0412d73`, `e28c892`) | **N/A.** Upstream's ExoPlayer `HlsParameterSetInitDataSource` buffered `.m3u8` URLs into RAM; mpv and AetherEngine probe streams directly without buffering whole responses, and AVFoundation falls back to mpv on refusal. |
+| **Prevented crash when selecting a recent query** (`d0f53cf`), **keep layout titles and descriptions visible on TV** (`ed7a8fb`) | **N/A.** Compose IME cursor-layout crash and Compose `LayoutSelectionScreen` fixed card height (`FirstRunView` scrolls vertically). |
+| **DTS-HD MA / DTS:X passthrough in MKV** (`bc88cbf`, `7bd4f2a`), **oversized controls/subtitles after switching to 720p** (`504d81d`) | **N/A.** Android Media3 `MatroskaExtractor`/`DtsUtil` and Android `Display.Mode` DPI scaling (tvOS renders UI in a fixed 1920×1080 logical coordinate space). |
+| **Align sparse subtitles to exact cue starts** (`4a719d9`) | **Declined.** Part of automatic subtitle sync (*Declined since 0.8.9*). |
+| **Serialize Trakt profile loading** (`88a9b5c`), **Play Store OkHttp / flavor / JVM test / CI / Polish translations** | **N/A / Declined.** Upstream's Trakt snapshot engine, Android Gradle flavors/CI, and translation updates (Polish strings for the new layout options were carried into `Resources/pl.lproj/Localizable.strings`). |
+
+Unverified on hardware: Cinematic and Dominant Color backdrop rendering and Light/Dark sidebar glass contrast on a physical Apple TV.
 
 Still open: night mode (impossible on AetherEngine's passthrough path; blocked on libmpv by `Libavfilter` lacking a compressor/limiter) and ambient mode (deferred).

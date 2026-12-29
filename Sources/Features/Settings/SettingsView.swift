@@ -688,6 +688,11 @@ struct LayoutSettingsContent: View {
                     subtitle: L10n.text("settings.layout.fullscreen_backdrop_subtitle", fallback: "Let the hero image fill the whole screen in Modern view"),
                     isOn: $layout.modernHeroFullScreenBackdrop
                 )
+                SettingsOptionRow(
+                    title: L10n.text("settings.layout.background_mode", fallback: "Background Mode"),
+                    subtitle: layout.homeBackgroundMode.summary,
+                    selection: $layout.homeBackgroundMode
+                )
                 SettingsToggle(
                     title: L10n.text("settings.layout.classic_focus_gradient", fallback: "Classic focus gradient"),
                     subtitle: L10n.text("settings.layout.classic_focus_gradient_subtitle", fallback: "Tint the backdrop toward the focused poster"),
@@ -697,7 +702,11 @@ struct LayoutSettingsContent: View {
 
             SettingsCard(title: L10n.text("settings.section.sidebar", fallback: "Sidebar")) {
                 SettingsToggle(title: L10n.text("settings.layout.modern_sidebar", fallback: "Modern sidebar"), systemImage: "sidebar.leading", isOn: $layout.modernSidebarEnabled)
-                SettingsToggle(title: L10n.text("settings.layout.glass_blur", fallback: "Glass blur"), isOn: $layout.modernSidebarBlurEnabled)
+                SettingsOptionRow(
+                    title: L10n.text("settings.layout.glass_blur", fallback: "Modern Sidebar Blur"),
+                    subtitle: layout.modernSidebarGlass.summary,
+                    selection: $layout.modernSidebarGlass
+                )
                 SettingsOptionRow(
                     title: L10n.text("settings.layout.sidebar_when_closed", fallback: "Sidebar when closed"),
                     subtitle: L10n.text("settings.layout.sidebar_when_closed_subtitle", fallback: "Hidden: full-width content, move left from the edge to open the menu"),
@@ -865,6 +874,11 @@ struct LayoutSettingsContent: View {
             }
 
             SettingsCard(title: L10n.text("settings.section.content", fallback: "Content")) {
+                SettingsOptionRow(
+                    title: L10n.text("settings.layout.detail_background_mode", fallback: "Details background mode"),
+                    subtitle: layout.detailBackgroundMode.summary,
+                    selection: $layout.detailBackgroundMode
+                )
                 SettingsToggle(title: L10n.text("settings.layout.hide_unreleased", fallback: "Hide unreleased content"), isOn: $layout.hideUnreleasedContent)
                 SettingsToggle(title: L10n.text("settings.layout.full_release_date", fallback: "Show full release date"), subtitle: L10n.text("settings.layout.full_release_date_subtitle", fallback: "Rather than only the year"), isOn: $layout.showFullReleaseDate)
                 SettingsToggle(title: L10n.text("settings.layout.trailer_button", fallback: "Trailer button on detail pages"), isOn: $layout.detailPageTrailerButtonEnabled)
