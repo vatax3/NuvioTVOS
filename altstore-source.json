@@ -40,6 +40,16 @@
       ],
       "versions": [
         {
+          "version": "1.0.89",
+          "buildVersion": "91",
+          "date": "2026-12-29",
+          "localizedDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.11](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.11).\n\n### Added\n\n- **Background modes for Home and Details.** Layout settings now offer Normal, Cinematic (a soft blurred extension of the title's artwork), and Dominant Color (a tone-clamped tint extracted from the backdrop) independently for the Modern Home screen and title detail pages.\n- **Dark and light glass for the modern sidebar.** The Modern Sidebar Blur setting is now a three-way picker offering None, Dark glass, and Light glass, keeping existing blur-enabled configurations on Dark glass and syncing cleanly with Android TV.\n\n### Fixed\n\n- **Addon manifests with non-object `behaviorHints`.** Manifests that return an array, boolean, or scalar for `behaviorHints` now decode cleanly instead of rejecting the addon.\n- **Retry skip-intro lookups after transient errors.** Failed network or server responses from AniSkip, Anime-Skip, and Simkl ID resolution are no longer cached for the rest of the session, while confirmed 404 misses are still asked only once.\n- **Stop looping failed Discover pagination.** A failed next-page request in Discover now halts automatic pagination instead of re-requesting endlessly while focus remains near the end of the grid.\n- **Localized trailer type labels.** Addon trailers typed as `\"Trailer\"` now display the localized label on trailer cards and in the in-app trailer player rather than untranslated English.\n- **Immediate sync when switching back to Nuvio Sync.** Selecting Nuvio Sync as the watch progress source or Nuvio Library as the library source now pulls remote account state immediately without overwriting the newly chosen source.",
+          "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.89/Nuvio-1.0.89-tvOS-unsigned.ipa",
+          "size": 44404048,
+          "minOSVersion": "18.0",
+          "sha256": "81e93bc540a5ae923b9985456d46c6a34916f3963e9e29a60826b6aa67b43d18"
+        },
+        {
           "version": "1.0.88",
           "buildVersion": "90",
           "date": "2026-12-24",
@@ -806,11 +816,11 @@
         ],
         "privacy": {}
       },
-      "version": "1.0.88",
-      "versionDate": "2026-12-24",
-      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.10](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.10).\n\n### Added\n- **Stable and Beta update channels (notifications).** Settings → About now includes an Updates card with a Stable / Beta channel picker, an Automatic update banner toggle, and a manual Check for updates action. Stable follows the AltStore sideloading feed; Beta follows GitHub Releases (including prereleases) with a fallback to the sideloading feed.\n- **Launch update notification.** When a newer build is available on the selected channel, Nuvio displays a dismissible notification at launch (never during playback) with options to open About for release notes, ignore that version, or dismiss until the next launch. Sideloaded tvOS apps cannot install updates automatically, so notifications remain informational only.\n\n### Changed\n- **Semantic version comparison.** Update checks now parse full SemVer prerelease identifiers (`1.0.88-beta.2` < `1.0.88-beta.10` < `1.0.88-rc.1` < `1.0.88`) and mark prerelease cards with a Beta badge in About.",
-      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.88/Nuvio-1.0.88-tvOS-unsigned.ipa",
-      "size": 44368872,
+      "version": "1.0.89",
+      "versionDate": "2026-12-29",
+      "versionDescription": "Reconciled with the Android TV app through [NuvioTV 1.2.0-beta.11](https://github.com/NuvioMedia/NuvioTV/releases/tag/1.2.0-beta.11).\n\n### Added\n\n- **Background modes for Home and Details.** Layout settings now offer Normal, Cinematic (a soft blurred extension of the title's artwork), and Dominant Color (a tone-clamped tint extracted from the backdrop) independently for the Modern Home screen and title detail pages.\n- **Dark and light glass for the modern sidebar.** The Modern Sidebar Blur setting is now a three-way picker offering None, Dark glass, and Light glass, keeping existing blur-enabled configurations on Dark glass and syncing cleanly with Android TV.\n\n### Fixed\n\n- **Addon manifests with non-object `behaviorHints`.** Manifests that return an array, boolean, or scalar for `behaviorHints` now decode cleanly instead of rejecting the addon.\n- **Retry skip-intro lookups after transient errors.** Failed network or server responses from AniSkip, Anime-Skip, and Simkl ID resolution are no longer cached for the rest of the session, while confirmed 404 misses are still asked only once.\n- **Stop looping failed Discover pagination.** A failed next-page request in Discover now halts automatic pagination instead of re-requesting endlessly while focus remains near the end of the grid.\n- **Localized trailer type labels.** Addon trailers typed as `\"Trailer\"` now display the localized label on trailer cards and in the in-app trailer player rather than untranslated English.\n- **Immediate sync when switching back to Nuvio Sync.** Selecting Nuvio Sync as the watch progress source or Nuvio Library as the library source now pulls remote account state immediately without overwriting the newly chosen source.",
+      "downloadURL": "https://github.com/vatax3/NuvioTVOS/releases/download/v1.0.89/Nuvio-1.0.89-tvOS-unsigned.ipa",
+      "size": 44404048,
       "minOSVersion": "18.0"
     }
   ],
