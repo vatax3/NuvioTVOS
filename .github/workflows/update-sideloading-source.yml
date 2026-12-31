@@ -25,7 +25,11 @@ concurrency:
 
 jobs:
   update:
-    if: github.event_name != 'push'
+    # Prereleases belong to the in-app Beta update channel (GitHub Releases) and are intentionally
+    # omitted from altstore-source.json by update-altstore-source.py; skip them here so cutting a
+    # --prerelease never trips the feed-presence assertion. Promoting a prerelease to stable fires
+    # an `edited` event with `prerelease == false` and runs this job normally.
+    if: github.event_name != 'push' && !(github.event_name == 'release' && github.event.release.prerelease)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

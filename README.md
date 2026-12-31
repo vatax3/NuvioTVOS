@@ -23,9 +23,11 @@ has to sign the app with a tvOS-compatible certificate. FlareStore can then send
 Apple TV; SideStore understands the same catalog format, although the SideStore iOS client does
 not itself deploy tvOS applications to an Apple TV.
 
-Every published or edited GitHub release refreshes the source automatically. Version, build,
+Every published or edited stable GitHub release refreshes the source automatically. Version, build,
 minimum OS, byte size, SHA-256 and release notes are taken from the release and its tagged
-`Info.plist`, rather than maintained by hand.
+`project.yml`, rather than maintained by hand. Prereleases (`--prerelease`, used when tracking
+Android TV beta tags) stay out of `altstore-source.json` and are announced in-app to viewers who
+select the **Beta** update channel in Settings → About.
 
 ## Why this is a rewrite, not a port
 

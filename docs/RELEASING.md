@@ -68,11 +68,28 @@ they are what the feed will advertise:
 
 ```bash
 # 4. Publish
+# Stable release (upstream stable tag, tvOS fix, or backlog feature):
 gh release create "v$VERSION" "build/Nuvio-$VERSION-tvOS-unsigned.ipa" \
   --title "$VERSION" --notes-file notes.md
 
+# Beta / prerelease (reconciling an upstream *-beta.* / *-rc.* tag):
+gh release create "v$VERSION" "build/Nuvio-$VERSION-tvOS-unsigned.ipa" \
+  --prerelease --title "$VERSION (Beta)" --notes-file notes.md
+
 cd - && git worktree remove ../nuvio-release-$VERSION
 ```
+
+## Stable vs Beta channels
+
+- **Stable releases** (`prerelease: false`) are cut for upstream stable tags (e.g. `1.2.0`),
+  tvOS bug fixes, and backlog features. They trigger `Update sideloading source`, update
+  `altstore-source.json`, and notify viewers on both **Stable** and **Beta** update channels.
+- **Beta releases** (`--prerelease`) are cut when reconciling an upstream prerelease tag (e.g.
+  `1.3.0-beta.1`). Keep `MARKETING_VERSION` strictly numeric and monotonic (e.g. `1.0.91`, then
+  `1.0.92`, then `1.0.93` for the next stable) so `CFBundleShortVersionString` stays valid for
+  tvOS and SemVer ordering advances cleanly from beta to beta to stable. Prereleases are skipped
+  by `altstore-source.json` and `update-sideloading-source.yml`, and notify viewers who opted into
+  the **Beta** update channel in Settings → About.
 
 ## Writing the notes
 
