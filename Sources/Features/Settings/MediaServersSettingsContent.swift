@@ -204,7 +204,7 @@ private struct MediaBrowserSignInSheet: View {
     }
 }
 
-// MARK: - Plex PIN Sign-In & Server Discovery Sheet (`PlexSignInDialog.kt`)
+// MARK: - Plex PIN Sign-In, Server Discovery & Home User Sheet (`PlexSignInDialog.kt`)
 
 private struct PlexSignInSheet: View {
     @Environment(\.nuvioColors) private var colors
@@ -215,6 +215,10 @@ private struct PlexSignInSheet: View {
     @State private var pin: PlexPin?
     @State private var account: PlexAccountInfo?
     @State private var servers: [PlexDiscoveredServer] = []
+    @State private var homeUsers: [PlexHomeUser] = []
+    @State private var selectedServer: PlexDiscoveredServer?
+    @State private var pinForUser: PlexHomeUser?
+    @State private var userPin = ""
     @State private var statusText: String?
     @State private var errorMessage: String?
     @State private var isLoading = false
@@ -228,7 +232,77 @@ private struct PlexSignInSheet: View {
                     .nuvioText(NuvioTypography.headlineLarge)
                     .foregroundStyle(colors.textPrimary)
 
-                if let account, !servers.isEmpty {
+                if let pinForUser, let selectedServer, let account {
+                    Text(pinForUser.name)
+                        .nuvioText(NuvioTextStyles.cardTitle)
+                        .foregroundStyle(colors.textSecondary)
+
+                    SecureField(
+                        L10n.text("settings.media_servers.silo_pin_placeholder", fallback: "Profile PIN"),
+                        text: $userPin
+                    )
+
+                    HStack(spacing: NuvioTheme.spacing.md) {
+                        Button(action: {
+                            connect(server: selectedServer, owner: account, user: pinForUser, pin: userPin)
+                        }) {
+                            HStack(spacing: NuvioTheme.spacing.sm) {
+                                if isLoading { ProgressView() }
+                                Text(L10n.text("settings.media_servers.connect", fallback: "Connect"))
+                            }
+                            .nuvioText(NuvioTextStyles.button)
+                            .padding(.horizontal, NuvioTheme.spacing.xl)
+                            .frame(height: NuvioTheme.components.buttonHeight)
+                        }
+                        .buttonStyle(NuvioPillButtonStyle(emphasis: .primary))
+                        .disabled(isLoading || userPin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Button(action: {
+                            self.pinForUser = nil
+                            userPin = ""
+                            errorMessage = nil
+                            if homeUsers.count <= 1 {
+                                self.selectedServer = nil
+                            }
+                        }) {
+                            Text(L10n.text("common.back", fallback: "Back"))
+                                .nuvioText(NuvioTextStyles.button)
+                                .padding(.horizontal, NuvioTheme.spacing.xl)
+                                .frame(height: NuvioTheme.components.buttonHeight)
+                        }
+                        .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary))
+                        .disabled(isLoading)
+                    }
+                } else if let selectedServer, let account, homeUsers.count > 1 {
+                    Text(L10n.text("settings.media_servers.plex_choose_user", fallback: "Choose a Plex Home user"))
+                        .nuvioText(NuvioTextStyles.bodyCompact)
+                        .foregroundStyle(colors.textSecondary)
+
+                    ForEach(homeUsers) { user in
+                        MediaServerActionRow(
+                            title: user.name,
+                            subtitle: userSubtitle(user),
+                            systemImage: user.hasPin ? "lock.fill" : "person.crop.circle"
+                        ) {
+                            chooseUser(user, server: selectedServer, owner: account)
+                        }
+                        .disabled(isLoading)
+                    }
+
+                    if servers.count > 1 {
+                        Button(action: {
+                            self.selectedServer = nil
+                            errorMessage = nil
+                        }) {
+                            Text(L10n.text("common.back", fallback: "Back"))
+                                .nuvioText(NuvioTextStyles.button)
+                                .padding(.horizontal, NuvioTheme.spacing.xl)
+                                .frame(height: NuvioTheme.components.buttonHeight)
+                        }
+                        .buttonStyle(NuvioPillButtonStyle(emphasis: .secondary))
+                        .disabled(isLoading)
+                    }
+                } else if let account, !servers.isEmpty {
                     Text(L10n.format("settings.media_servers.plex_pick_server", fallback: "Choose a server for %@", account.name))
                         .nuvioText(NuvioTextStyles.bodyCompact)
                         .foregroundStyle(colors.textSecondary)
@@ -240,7 +314,7 @@ private struct PlexSignInSheet: View {
                             subtitle: server.reach.rawValue + addrPart,
                             systemImage: server.reach == .offline ? "wifi.slash" : "server.rack"
                         ) {
-                            connect(server: server, account: account)
+                            pickServer(server, owner: account)
                         }
                         .disabled(server.bestAddress == nil || isLoading)
                     }
@@ -287,6 +361,17 @@ private struct PlexSignInSheet: View {
         .task { await runPinFlow() }
     }
 
+    private func userSubtitle(_ user: PlexHomeUser) -> String? {
+        var parts: [String] = []
+        if user.admin {
+            parts.append(L10n.text("settings.media_servers.plex_admin", fallback: "Admin"))
+        } else if user.restricted {
+            parts.append(L10n.text("settings.media_servers.plex_managed", fallback: "Managed"))
+        }
+        if user.hasPin { parts.append("PIN") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private func runPinFlow() async {
         isLoading = true
         errorMessage = nil
@@ -309,12 +394,17 @@ private struct PlexSignInSheet: View {
                 case .linked(let token):
                     statusText = L10n.text("settings.media_servers.plex_discovering", fallback: "Finding your Plex servers…")
                     let info = try await accountClient.account(token: token)
-                    let found = try await accountClient.discoverServers(token: token)
+                    async let usersTask = accountClient.homeUsers(for: info)
+                    async let serversTask = accountClient.discoverServers(token: token)
+                    let (users, found) = try await (usersTask, serversTask)
                     account = info
+                    homeUsers = users
                     servers = found
                     statusText = nil
                     if found.isEmpty {
                         errorMessage = L10n.text("settings.media_servers.plex_none", fallback: "No Plex Media Servers found on this account.")
+                    } else if found.count == 1, let single = found.first, single.bestAddress != nil {
+                        pickServer(single, owner: info)
                     }
                     return
                 }
@@ -326,13 +416,56 @@ private struct PlexSignInSheet: View {
         }
     }
 
-    private func connect(server: PlexDiscoveredServer, account: PlexAccountInfo) {
+    private func pickServer(_ server: PlexDiscoveredServer, owner: PlexAccountInfo) {
+        guard !isLoading, server.bestAddress != nil else { return }
+        selectedServer = server
+        errorMessage = nil
+        if homeUsers.count <= 1 {
+            let only = homeUsers.first
+            if let only, only.hasPin {
+                pinForUser = only
+                userPin = ""
+            } else {
+                connect(server: server, owner: owner, user: only, pin: nil)
+            }
+        }
+    }
+
+    private func chooseUser(_ user: PlexHomeUser, server: PlexDiscoveredServer, owner: PlexAccountInfo) {
+        guard !isLoading else { return }
+        errorMessage = nil
+        if user.hasPin {
+            pinForUser = user
+            userPin = ""
+        } else {
+            connect(server: server, owner: owner, user: user, pin: nil)
+        }
+    }
+
+    private func connect(
+        server: PlexDiscoveredServer,
+        owner: PlexAccountInfo,
+        user: PlexHomeUser?,
+        pin: String?
+    ) {
         guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
         Task {
             do {
-                _ = try await store.addPlexServer(server: server, account: account)
+                let switched: PlexAccountInfo
+                if let user {
+                    guard let result = try await accountClient.switchUser(owner: owner, user: user, pin: pin) else {
+                        errorMessage = L10n.text("settings.media_servers.plex_wrong_pin", fallback: "Incorrect PIN. Try again.")
+                        isLoading = false
+                        return
+                    }
+                    switched = result
+                } else {
+                    switched = owner
+                }
+                let serverForUser = try await accountClient.serverFor(user: switched, owner: owner, server: server)
+                _ = try await store.addPlexServer(server: serverForUser, account: switched)
                 onDismiss()
             } catch {
                 errorMessage = error.localizedDescription

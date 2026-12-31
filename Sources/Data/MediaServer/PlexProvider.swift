@@ -39,11 +39,21 @@ struct PlexDiscoveredServer: Identifiable, Hashable, Sendable {
     var id: String { machineId }
 }
 
-struct PlexAccountInfo: Sendable {
+struct PlexAccountInfo: Equatable, Sendable {
     let token: String
     let id: String
     let uuid: String
     let name: String
+}
+
+/// One member of a Plex Home household — port of upstream `PlexHomeUser`.
+struct PlexHomeUser: Identifiable, Hashable, Sendable {
+    let id: String
+    let uuid: String
+    let name: String
+    let hasPin: Bool
+    let admin: Bool
+    let restricted: Bool
 }
 
 /// Port of upstream's `PlexAccountClient` (`plex.tv/link` PIN auth + resource discovery).
@@ -107,7 +117,7 @@ struct PlexAccountClient: Sendable {
         return PlexAccountInfo(token: token, id: String(idNum), uuid: uuid, name: name)
     }
 
-    func discoverServers(token: String) async throws -> [PlexDiscoveredServer] {
+    func servers(token: String) async throws -> [PlexDiscoveredServer] {
         let data = try await plex.execute(
             method: "GET",
             baseUrl: "https://clients.plex.tv",
@@ -115,15 +125,19 @@ struct PlexAccountClient: Sendable {
             token: token,
             query: ["includeHttps": "1", "includeRelay": "1", "includeIPv6": "1"]
         )
+        return Self.parseServers(data: data, fallbackToken: token)
+    }
+
+    static func parseServers(data: Data, fallbackToken: String) -> [PlexDiscoveredServer] {
         let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
-        let parsed: [PlexDiscoveredServer] = rows.compactMap { row in
+        return rows.compactMap { row in
             let provides = (row["provides"] as? String ?? "")
                 .split(separator: ",")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
             guard provides.contains("server"),
                   let machineId = (row["clientIdentifier"] as? String)?.nilIfBlank else { return nil }
             let owned = (row["owned"] as? Bool) ?? false
-            let serverToken = (row["accessToken"] as? String)?.nilIfBlank ?? (owned ? token : nil)
+            let serverToken = (row["accessToken"] as? String)?.nilIfBlank ?? (owned ? fallbackToken : nil)
             guard let serverToken else { return nil }
             let name = (row["name"] as? String)?.nilIfBlank ?? String(machineId.prefix(8))
             let rawConns = row["connections"] as? [[String: Any]] ?? []
@@ -156,7 +170,10 @@ struct PlexAccountClient: Sendable {
                 addresses: addresses
             )
         }
+    }
 
+    func discoverServers(token: String) async throws -> [PlexDiscoveredServer] {
+        let parsed = try await servers(token: token)
         // Probe reachability in parallel (prefer Local > Remote > Relay, HTTPS over HTTP).
         return await withTaskGroup(of: PlexDiscoveredServer.self) { group in
             for server in parsed {
@@ -166,9 +183,107 @@ struct PlexAccountClient: Sendable {
             for await item in group { out.append(item) }
             return out.sorted { lhs, rhs in
                 if lhs.reach != rhs.reach { return rank(lhs.reach) < rank(rhs.reach) }
+                if lhs.owned != rhs.owned { return lhs.owned && !rhs.owned }
                 return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
             }
         }
+    }
+
+    /// Port of upstream `PlexAccountClient.homeUsers`: returns the account's Plex Home members,
+    /// falling back to the signed-in account alone when Plex Home is not enabled (400 / 404).
+    func homeUsers(for account: PlexAccountInfo) async throws -> [PlexHomeUser] {
+        guard let data = try await plex.executeOrNil(
+            method: "GET",
+            baseUrl: "https://clients.plex.tv",
+            path: "/api/v2/home/users",
+            token: account.token,
+            acceptedStatuses: [400, 404]
+        ) else {
+            return [Self.fallbackHomeUser(for: account)]
+        }
+        return Self.parseHomeUsers(data: data, fallbackAccount: account)
+    }
+
+    static func parseHomeUsers(data: Data, fallbackAccount: PlexAccountInfo) -> [PlexHomeUser] {
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let rows = obj["users"] as? [[String: Any]] ?? []
+        let users: [PlexHomeUser] = rows.compactMap { row in
+            guard let uuid = (row["uuid"] as? String)?.nilIfBlank else { return nil }
+            let idNum = (row["id"] as? NSNumber)?.int64Value ?? 0
+            let title = (row["title"] as? String)?.nilIfBlank
+            let username = (row["username"] as? String)?.nilIfBlank
+            return PlexHomeUser(
+                id: idNum > 0 ? String(idNum) : uuid,
+                uuid: uuid,
+                name: title ?? username ?? uuid,
+                hasPin: (row["protected"] as? Bool) ?? false,
+                admin: (row["admin"] as? Bool) ?? false,
+                restricted: (row["restricted"] as? Bool) ?? false
+            )
+        }
+        return users.isEmpty ? [fallbackHomeUser(for: fallbackAccount)] : users
+    }
+
+    private static func fallbackHomeUser(for account: PlexAccountInfo) -> PlexHomeUser {
+        PlexHomeUser(
+            id: account.id,
+            uuid: account.uuid,
+            name: account.name,
+            hasPin: false,
+            admin: true,
+            restricted: false
+        )
+    }
+
+    /// Port of upstream `PlexAccountClient.switchUser`: returns the chosen Plex Home user's own
+    /// account token, or `nil` when Plex rejected the PIN (HTTP 403 / 422).
+    func switchUser(
+        owner: PlexAccountInfo,
+        user: PlexHomeUser,
+        pin: String?
+    ) async throws -> PlexAccountInfo? {
+        if user.uuid == owner.uuid && !user.hasPin { return owner }
+        let encodedUUID = user.uuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? user.uuid
+        var query: [String: String] = [:]
+        if let trimmed = pin?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty {
+            query["pin"] = trimmed
+        }
+        guard let data = try await plex.executeOrNil(
+            method: "POST",
+            baseUrl: "https://clients.plex.tv",
+            path: "/api/v2/home/users/\(encodedUUID)/switch",
+            token: owner.token,
+            query: query,
+            acceptedStatuses: [403, 422]
+        ) else {
+            return nil
+        }
+        return try Self.parseSwitchedAccount(data: data, user: user)
+    }
+
+    static func parseSwitchedAccount(data: Data, user: PlexHomeUser) throws -> PlexAccountInfo {
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        guard let token = (obj["authToken"] as? String)?.nilIfBlank else {
+            throw ServerException(.failed, "Missing Plex authToken for home user")
+        }
+        return PlexAccountInfo(token: token, id: user.id, uuid: user.uuid, name: user.name)
+    }
+
+    /// Port of upstream `PlexProvider.serverFor`: fetches the switched user's own access token for
+    /// the already-probed server, preserving its chosen address and reach.
+    func serverFor(
+        user: PlexAccountInfo,
+        owner: PlexAccountInfo,
+        server: PlexDiscoveredServer
+    ) async throws -> PlexDiscoveredServer {
+        if user.uuid == owner.uuid { return server }
+        let userServers = try await servers(token: user.token)
+        guard var matched = userServers.first(where: { $0.machineId == server.machineId }) else {
+            throw ServerException(.forbidden, "This Plex Home user cannot access \(server.name)")
+        }
+        matched.reach = server.reach
+        matched.bestAddress = server.bestAddress
+        return matched
     }
 
     private func probeServer(_ server: PlexDiscoveredServer) async -> PlexDiscoveredServer {
@@ -700,6 +815,27 @@ struct PlexProvider: MediaServerProvider, Sendable {
         token: String?,
         query: [String: String] = [:]
     ) async throws -> Data {
+        guard let data = try await executeOrNil(
+            method: method,
+            baseUrl: baseUrl,
+            path: path,
+            token: token,
+            query: query,
+            acceptedStatuses: []
+        ) else {
+            throw ServerException(.failed)
+        }
+        return data
+    }
+
+    func executeOrNil(
+        method: String,
+        baseUrl: String,
+        path: String,
+        token: String?,
+        query: [String: String] = [:],
+        acceptedStatuses: Set<Int>
+    ) async throws -> Data? {
         let urlStr = buildURL(baseUrl: baseUrl, path: path, query: query)
         guard let url = URL(string: urlStr) else { throw ServerException(.notFound) }
         var request = URLRequest(url: url)
@@ -715,6 +851,7 @@ struct PlexProvider: MediaServerProvider, Sendable {
             throw ServerException(.unreachable, error.localizedDescription)
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if acceptedStatuses.contains(status) { return nil }
         switch status {
         case 200..<300: return data
         case 401: throw ServerException(.authRequired, "HTTP 401")

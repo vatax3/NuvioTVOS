@@ -1610,3 +1610,7 @@
 "option.sidebar_glass_dark_desc" = "Vervaag en verdonker de pagina achter de zijbalk.";
 "option.sidebar_glass_light" = "Licht glas";
 "option.sidebar_glass_light_desc" = "Helderder glas dat meer van de pagina laat zien.";
+"settings.media_servers.plex_choose_user" = "Kies een Plex Home-gebruiker";
+"settings.media_servers.plex_wrong_pin" = "Onjuiste pincode. Probeer opnieuw.";
+"settings.media_servers.plex_admin" = "Beheerder";
+"settings.media_servers.plex_managed" = "Beheerd";

@@ -1610,3 +1610,7 @@
 "option.sidebar_glass_dark_desc" = "Seite hinter der Seitenleiste weichzeichnen und abdunkeln.";
 "option.sidebar_glass_light" = "Helles Glas";
 "option.sidebar_glass_light_desc" = "Helleres Glas, das mehr von der Seite zeigt.";
+"settings.media_servers.plex_choose_user" = "Plex-Home-Benutzer auswählen";
+"settings.media_servers.plex_wrong_pin" = "Falscher PIN. Erneut versuchen.";
+"settings.media_servers.plex_admin" = "Admin";
+"settings.media_servers.plex_managed" = "Verwaltet";

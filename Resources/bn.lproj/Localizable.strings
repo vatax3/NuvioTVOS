@@ -1610,3 +1610,7 @@
 "option.sidebar_glass_dark_desc" = "Blur the page behind the sidebar and darken it.";
 "option.sidebar_glass_light" = "Light glass";
 "option.sidebar_glass_light_desc" = "Brighter glass that shows more of the page.";
+"settings.media_servers.plex_choose_user" = "একটি Plex Home ব্যবহারকারী নির্বাচন করুন";
+"settings.media_servers.plex_wrong_pin" = "ভুল PIN। আবার চেষ্টা করুন।";
+"settings.media_servers.plex_admin" = "অ্যাডমিন";
+"settings.media_servers.plex_managed" = "পরিচালিত";

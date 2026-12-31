@@ -1610,3 +1610,7 @@
 "option.sidebar_glass_dark_desc" = "Blur the page behind the sidebar and darken it.";
 "option.sidebar_glass_light" = "Light glass";
 "option.sidebar_glass_light_desc" = "Brighter glass that shows more of the page.";
+"settings.media_servers.plex_choose_user" = "選擇 Plex Home 使用者";
+"settings.media_servers.plex_wrong_pin" = "PIN 碼不正確，請重試。";
+"settings.media_servers.plex_admin" = "管理員";
+"settings.media_servers.plex_managed" = "受管";

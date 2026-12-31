@@ -1610,3 +1610,7 @@
 "option.sidebar_glass_dark_desc" = "Blur the page behind the sidebar and darken it.";
 "option.sidebar_glass_light" = "Light glass";
 "option.sidebar_glass_light_desc" = "Brighter glass that shows more of the page.";
+"settings.media_servers.plex_choose_user" = "Plex Home பயனரைத் தேர்ந்தெடுக்கவும்";
+"settings.media_servers.plex_wrong_pin" = "தவறான PIN. மீண்டும் முயற்சிக்கவும்.";
+"settings.media_servers.plex_admin" = "நிர்வாகி";
+"settings.media_servers.plex_managed" = "நிர்வகிக்கப்படும்";

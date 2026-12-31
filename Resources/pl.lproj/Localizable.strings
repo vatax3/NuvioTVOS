@@ -1610,3 +1610,7 @@
 "option.sidebar_glass_dark_desc" = "Rozmyj i przyciemnij stronę za paskiem.";
 "option.sidebar_glass_light" = "Jasne szkło";
 "option.sidebar_glass_light_desc" = "Jaśniejsze szkło, które pokazuje więcej strony.";
+"settings.media_servers.plex_choose_user" = "Wybierz użytkownika Plex Home";
+"settings.media_servers.plex_wrong_pin" = "Nieprawidłowy kod PIN. Spróbuj ponownie.";
+"settings.media_servers.plex_admin" = "Administrator";
+"settings.media_servers.plex_managed" = "Zarządzany";

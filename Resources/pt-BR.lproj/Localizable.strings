@@ -1610,3 +1610,7 @@
 "option.sidebar_glass_dark_desc" = "Desfocar e escurecer a página atrás da barra.";
 "option.sidebar_glass_light" = "Vidro claro";
 "option.sidebar_glass_light_desc" = "Vidro mais claro que mostra mais da página.";
+"settings.media_servers.plex_choose_user" = "Escolher um usuário do Plex Home";
+"settings.media_servers.plex_wrong_pin" = "PIN incorreto. Tente novamente.";
+"settings.media_servers.plex_admin" = "Admin";
+"settings.media_servers.plex_managed" = "Gerenciado";

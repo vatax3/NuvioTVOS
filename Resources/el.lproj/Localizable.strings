@@ -1610,3 +1610,7 @@
 "option.sidebar_glass_dark_desc" = "Blur the page behind the sidebar and darken it.";
 "option.sidebar_glass_light" = "Light glass";
 "option.sidebar_glass_light_desc" = "Brighter glass that shows more of the page.";
+"settings.media_servers.plex_choose_user" = "Επιλέξτε χρήστη Plex Home";
+"settings.media_servers.plex_wrong_pin" = "Λάθος PIN. Δοκιμάστε ξανά.";
+"settings.media_servers.plex_admin" = "Διαχειριστής";
+"settings.media_servers.plex_managed" = "Διαχειριζόμενος";

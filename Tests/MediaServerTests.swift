@@ -153,4 +153,41 @@ final class MediaServerTests: XCTestCase {
         XCTAssertEqual(startBody["protocol_version"] as? Int, 3)
         XCTAssertEqual(startBody["quality_preference"] as? String, "auto")
     }
+
+    func testPlexHomeUsersParsingAndSwitchWireShape() throws {
+        let owner = PlexAccountInfo(token: "owner-tok", id: "1", uuid: "uuid-owner", name: "Alice")
+        let homeJSON = Data("""
+        {
+          "users": [
+            {"id": 1, "uuid": "uuid-owner", "title": "Alice", "username": "alice", "admin": true, "restricted": false, "protected": true},
+            {"id": 2, "uuid": "uuid-kid", "title": "Kids", "username": null, "admin": false, "restricted": true, "protected": false},
+            {"id": 3, "uuid": "", "title": "Ignored"}
+          ]
+        }
+        """.utf8)
+
+        let users = PlexAccountClient.parseHomeUsers(data: homeJSON, fallbackAccount: owner)
+        XCTAssertEqual(users.count, 2)
+        XCTAssertEqual(users[0].name, "Alice")
+        XCTAssertTrue(users[0].admin)
+        XCTAssertTrue(users[0].hasPin)
+        XCTAssertEqual(users[1].name, "Kids")
+        XCTAssertTrue(users[1].restricted)
+        XCTAssertFalse(users[1].hasPin)
+
+        // Empty list falls back to the signed-in owner so single-user accounts skip the picker.
+        let fallback = PlexAccountClient.parseHomeUsers(data: Data(#"{"users": []}"#.utf8), fallbackAccount: owner)
+        XCTAssertEqual(fallback.count, 1)
+        XCTAssertEqual(fallback[0].uuid, "uuid-owner")
+        XCTAssertFalse(fallback[0].hasPin)
+
+        let switchJSON = Data(#"{"id": 2, "uuid": "uuid-kid", "authToken": "kid-token"}"#.utf8)
+        let switched = try PlexAccountClient.parseSwitchedAccount(data: switchJSON, user: users[1])
+        XCTAssertEqual(switched.token, "kid-token")
+        XCTAssertEqual(switched.id, "2")
+        XCTAssertEqual(switched.uuid, "uuid-kid")
+        XCTAssertEqual(switched.name, "Kids")
+
+        XCTAssertEqual(UpstreamSettingsManifest.tag, "1.2.0")
+    }
 }

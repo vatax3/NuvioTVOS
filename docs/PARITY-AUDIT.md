@@ -2181,3 +2181,22 @@ through the compare API. Manifest regenerated (`UpstreamSettingsManifest.swift`,
 Unverified on hardware: Cinematic and Dominant Color backdrop rendering and Light/Dark sidebar glass contrast on a physical Apple TV.
 
 Still open: night mode (impossible on AetherEngine's passthrough path; blocked on libmpv by `Libavfilter` lacking a compressor/limiter) and ambient mode (deferred).
+
+## Window: 1.2.0-beta.11 → 1.2.0 (stable, 1.0.90)
+
+One tag (`1.2.0`, 2026-12-31): 2 commits, 6 files — Android CI cleanup (`3fddb1848`) and version
+bump (`b1033f1ab`). Manifest regenerated at `1.2.0` (`UpstreamSettingsManifest.swift`, 309 keys
+across 13 features, none new; whole-tree key sweep unchanged). As with `1.1.0`, the full-cycle
+release notes were checked bullet by bullet against our tree, which uncovered one gap left behind
+by the `1.0.82` Plex port: Plex Home user selection.
+
+| Upstream | Ours |
+|---|---|
+| **Android CI cleanup & `versionName` bump** (`3fddb1848`, `b1033f1ab`) | **N/A.** Upstream GitHub Actions scripts and `app/build.gradle.kts`. |
+| **Choose a Plex Home user (with optional PIN)** (from the `1.2.0` cycle summary, missed in `1.0.82`; `PlexAccountClient.kt`, `PlexProvider.kt:88`, `PlexSignInFlow.kt`) | **Ported.** `PlexHomeUser`, `PlexAccountClient.homeUsers`, `switchUser` (`/api/v2/home/users/{uuid}/switch` with PIN handling on HTTP 403/422), and `serverFor` (per-user server access token lookup) in `PlexProvider.swift:44-275`; multi-step user & PIN selection in `PlexSignInSheet` (`MediaServersSettingsContent.swift:207-417`), auto-skipping the picker for single unprotected accounts and auto-advancing when one reachable server is found. Pinned by `MediaServerTests.testPlexHomeUsersParsingAndSwitchWireShape`. |
+
+Every other bullet in the `1.2.0` cycle summary was re-verified against our tree: Calendar Agenda/Month, Continue Watching premieres & card actions, Nuvio library statuses, Trakt/Simkl/MDBList ratings, Simkl rewatches, In-Library bookmark badge, Stremio tracking add-ons, Jellyfin/Emby/Plex/Silo + account sync, auto-play fallback, Blu-ray BDAV/BDMV + disc titles, chapter titles, interlaced frame-rate matching, ClearKey, custom subtitle fonts, CC hold toggle, zipped subtitles, Cinematic & Dominant Color backgrounds, Modern sidebar dark/light glass, season posters + cross-season edge jump (`MetaDetailsView.swift:827`), actor filmography Movies/Series filter (`CastDetailView.swift:299`), stream formatting templates on media servers, plugin startup refresh, and 38 languages + RTL are ported; Built-in Usenet, memory-only torrent cache, AutoSync/audio sync, inline YouTube hero trailers, Trakt disk snapshots, and Android MediaCodec/720p/DPI fixes remain declined or N/A.
+
+Unverified on hardware: live Plex Home user switch and PIN prompt against a multi-user Plex Home account on a physical Apple TV.
+
+Still open: night mode (impossible on AetherEngine's passthrough path; blocked on libmpv by `Libavfilter` lacking a compressor/limiter) and ambient mode (deferred).
